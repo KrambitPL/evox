@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from evox_api.corpus.loader import CorpusValidationError, load_corpus
-from evox_api.release.corpus_loader import load_release_cases
+from evox_api.release.corpus_loader import FilesystemReleaseCorpusSource, load_release_cases
 
 OPTIMIZER_SPLITS = frozenset({"train", "dev"})
 
@@ -21,7 +21,9 @@ class CorpusReport:
 def validate_corpus(corpus_dir: Path) -> CorpusReport:
     """Validate all corpus files, including the release-gated held-out split."""
     bundle = load_corpus(corpus_dir, "corpus-validation")
-    release_cases = load_release_cases(corpus_dir, "corpus-validation")
+    release_cases = load_release_cases(
+        FilesystemReleaseCorpusSource(corpus_dir), "corpus-validation"
+    )
     split_counts = {
         "train": sum(case.split.value == "train" for case in bundle.optimizer_cases),
         "dev": sum(case.split.value == "dev" for case in bundle.optimizer_cases),

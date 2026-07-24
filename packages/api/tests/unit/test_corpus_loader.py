@@ -9,7 +9,7 @@ import pytest
 import evox_api.corpus as public_corpus
 from evox_api.corpus.loader import CorpusValidationError
 from evox_api.domain.contracts import EvaluationSplit
-from evox_api.release.corpus_loader import load_release_cases
+from evox_api.release.corpus_loader import FilesystemReleaseCorpusSource, load_release_cases
 
 ROOT = Path(__file__).resolve().parents[4]
 
@@ -17,7 +17,7 @@ ROOT = Path(__file__).resolve().parents[4]
 def test_load_corpus_converts_all_optimizer_cases_for_the_requested_mission() -> None:
     corpus = ROOT / "corpus"
     bundle = public_corpus.load_corpus(corpus, "demo-mission")
-    release_cases = load_release_cases(corpus, "demo-mission")
+    release_cases = load_release_cases(FilesystemReleaseCorpusSource(corpus), "demo-mission")
     all_cases = bundle.optimizer_cases + release_cases
 
     assert len(bundle.optimizer_cases) == 12
@@ -33,29 +33,37 @@ def test_load_corpus_converts_all_optimizer_cases_for_the_requested_mission() ->
 def test_optimizer_loading_never_exports_heldout_cases_and_release_loading_returns_three() -> None:
     corpus = ROOT / "corpus"
     bundle = public_corpus.load_corpus(corpus, "demo-mission")
-    release_cases = load_release_cases(corpus, "demo-mission")
+    release_cases = load_release_cases(FilesystemReleaseCorpusSource(corpus), "demo-mission")
 
     assert all(case.split is not EvaluationSplit.HELD_OUT for case in bundle.optimizer_cases)
     assert len(release_cases) == 3
     assert {case.split for case in release_cases} == {EvaluationSplit.HELD_OUT}
 
 
-def test_public_corpus_loader_never_deserializes_the_heldout_body(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    original_read_json = public_corpus.loader._read_json
+def test_public_corpus_loader_does_not_require_the_heldout_body_path(tmp_path: Path) -> None:
+    source = ROOT / "corpus"
+    public_only = tmp_path / "corpus"
+    public_only.mkdir()
+    for name in (
+        "LOCK.json",
+        "schema.json",
+        "sources.evoagentx-issues.json",
+        "heldout-manifest.json",
+        "train.json",
+        "dev.json",
+    ):
+        (public_only / name).write_text((source / name).read_text())
 
-    def read_public_corpus_json(path: Path) -> object:
-        if path.name == "heldout.json":
-            pytest.fail("public corpus loader must not deserialize held-out cases")
-        return original_read_json(path)
-
-    monkeypatch.setattr(public_corpus.loader, "_read_json", read_public_corpus_json)
-
-    bundle = public_corpus.load_corpus(ROOT / "corpus", "demo-mission")
+    bundle = public_corpus.load_corpus(public_only, "demo-mission")
 
     assert len(bundle.optimizer_cases) == 12
     assert not hasattr(public_corpus, "load_release_cases")
+    assert set(bundle.__dataclass_fields__) == {"optimizer_cases", "lock_digest"}
+
+
+def test_release_loader_requires_an_explicit_release_source_capability() -> None:
+    with pytest.raises(TypeError, match="ReleaseCorpusSource"):
+        load_release_cases(ROOT / "corpus", "demo-mission")  # type: ignore[arg-type]
 
 
 def test_release_loader_rejects_an_invalid_heldout_file(tmp_path: Path) -> None:
@@ -78,4 +86,4 @@ def test_release_loader_rejects_an_invalid_heldout_file(tmp_path: Path) -> None:
     )
 
     with pytest.raises(CorpusValidationError, match="heldout_content_sha256"):
-        load_release_cases(copied, "demo-mission")
+        load_release_cases(FilesystemReleaseCorpusSource(copied), "demo-mission")

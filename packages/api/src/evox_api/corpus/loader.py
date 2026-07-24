@@ -16,7 +16,6 @@ _SPLIT_ENUMS = {
     "dev": EvaluationSplit.DEV,
     "heldout": EvaluationSplit.HELD_OUT,
 }
-_HELDOUT_PATH = Path("release-gate/heldout.json")
 _REQUIRED_CASE_FIELDS = frozenset(
     {
         "id",
@@ -87,13 +86,6 @@ def canonical_sha256(value: object) -> str:
     """Hash JSON using the corpus's stable sorted compact representation."""
     serialized = json.dumps(value, ensure_ascii=True, separators=(",", ":"), sort_keys=True)
     return sha256(serialized.encode("utf-8")).hexdigest()
-
-
-def _raw_file_sha256(path: Path) -> str:
-    try:
-        return sha256(path.read_bytes()).hexdigest()
-    except OSError as error:
-        raise CorpusValidationError(f"cannot read {path}: {error}") from error
 
 
 def _read_json(path: Path) -> object:
@@ -266,7 +258,6 @@ def _validate_manifest_sources(
 
 
 def _validate_lock(
-    corpus_dir: Path,
     lock: object,
     sources_by_number: dict[int, dict[str, object]],
     raw_optimizer_cases: dict[str, list[dict[str, object]]],
@@ -291,10 +282,9 @@ def _validate_lock(
         raise CorpusValidationError(
             "LOCK.json optimizer_cases_sha256 does not match optimizer cases"
         )
-    if lock.get("heldout_content_sha256") != _raw_file_sha256(corpus_dir / _HELDOUT_PATH):
-        raise CorpusValidationError(
-            "LOCK.json heldout_content_sha256 does not match release corpus"
-        )
+    heldout_digest = lock.get("heldout_content_sha256")
+    if not isinstance(heldout_digest, str) or len(heldout_digest) != 64:
+        raise CorpusValidationError("LOCK.json must pin a heldout_content_sha256 digest")
     membership = {
         **{
             split: [str(case["id"]) for case in cases]
@@ -346,9 +336,7 @@ def _validate_public_corpus(corpus_dir: Path) -> _PublicCorpusValidation:
     _validate_source_links(raw_optimizer_cases, sources_by_number)
     _validate_manifest_sources(heldout_manifest, sources_by_number)
     lock = _read_json(corpus_dir / "LOCK.json")
-    lock_digest = _validate_lock(
-        corpus_dir, lock, sources_by_number, raw_optimizer_cases, heldout_manifest
-    )
+    lock_digest = _validate_lock(lock, sources_by_number, raw_optimizer_cases, heldout_manifest)
     if not isinstance(lock, dict):
         raise CorpusValidationError("LOCK.json must contain an object")
     return _PublicCorpusValidation(
