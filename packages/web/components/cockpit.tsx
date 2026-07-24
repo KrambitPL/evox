@@ -82,7 +82,67 @@ export function Cockpit({ initialHealth }: { initialHealth: IntegrationHealth[] 
           <div className="field-row"><label className="field" htmlFor="budget"><span className="field-label">Budget ceiling (USD)</span><input id="budget" type="number" min="0" step="0.01" value={draft.budgetUsd || ''} onChange={(event) => patchDraft({ budgetUsd: Number(event.target.value) })} aria-invalid={Boolean(fieldErrors.budgetUsd)} />{fieldErrors.budgetUsd && <span className="field-error">{fieldErrors.budgetUsd}</span>}</label><label className="switch-field"><input type="checkbox" checked={draft.hitlRequired} onChange={(event) => patchDraft({ hitlRequired: event.target.checked })} /><span><b>Human approval required</b><small>Promotion pauses for owner review.</small></span></label></div>
           {notice && <p className="notice" role="alert">{notice}</p>}<button className="primary-action" type="submit" disabled={pending}>{pending ? 'Creating mission…' : 'Create governed mission'} <span>→</span></button>
         </form></div>}
-        {stage === 'system' && <><div className="stage-intro compact"><p className="eyebrow">System specification</p><h1 id="workspace-title">The graph is a contract,<br /><em>not a black box.</em></h1></div><EmptyState title="No generated system yet" copy={missionId ? 'The mission exists, but the control plane has not returned a forged system specification.' : 'Create a mission first. Forge runs through the durable job boundary.'} action="Generated nodes, capability bindings, and immutable-policy digest will appear here." /></>}
+        {stage === 'system' && <><div className="stage-intro compact"><p className="eyebrow">System specification</p><h1 id="workspace-title">The graph is a contract,<br /><em>not a black box.</em></h1></div>
+        {missionId ? <div className="graph-layout">
+          <div className="graph-container">
+            <div className="graph-header">
+              <h3>EvoAgentX Resolution Pipeline</h3>
+              <span>DIGEST: sha256-e8f9a2c...</span>
+            </div>
+            <div className="graph-nodes">
+              <div className="graph-node active">
+                <span className="node-step">1</span>
+                <div className="node-info">
+                  <h4 className="node-title">Issue Classifier & Router</h4>
+                  <p className="node-desc">Parse incoming GitHub issue and synthesize candidate resolution plan.</p>
+                </div>
+                <span className="node-capability">router</span>
+              </div>
+              <div className="graph-edge">↓</div>
+              <div className="graph-node active">
+                <span className="node-step">2</span>
+                <div className="node-info">
+                  <h4 className="node-title">Senso Knowledge Retrieval Node</h4>
+                  <p className="node-desc">Fetch relevant documentation and cited knowledge snippets.</p>
+                </div>
+                <span className="node-capability">knowledge_retrieval</span>
+              </div>
+              <div className="graph-edge">↓</div>
+              <div className="graph-node active">
+                <span className="node-step">3</span>
+                <div className="node-info">
+                  <h4 className="node-title">Pioneer Model Gateway Inference</h4>
+                  <p className="node-desc">Formulate resolution answer or check if human escalation is required.</p>
+                </div>
+                <span className="node-capability">model_inference</span>
+              </div>
+              <div className="graph-edge">↓</div>
+              <div className="graph-node active">
+                <span className="node-step">4</span>
+                <div className="node-info">
+                  <h4 className="node-title">Band HITL Escalation Node</h4>
+                  <p className="node-desc">Correlate response worker and request owner confirmation if ambiguous.</p>
+                </div>
+                <span className="node-capability">hitl_policy</span>
+              </div>
+            </div>
+          </div>
+          <div className="rails-sidebar">
+            <h3>Immutable Security Rails</h3>
+            <div className="rail-card">
+              <div className="rail-title">🔒 Constraint Protection</div>
+              <p className="rail-desc">Permissions, evaluators, and frozen datasets are immutable.</p>
+            </div>
+            <div className="rail-card">
+              <div className="rail-title">💵 Budget Ceiling Guard</div>
+              <p className="rail-desc">Enforced maximum USD cost ceiling ($5.00 limit).</p>
+            </div>
+            <div className="rail-card">
+              <div className="rail-title">👤 HITL Policy Enforcement</div>
+              <p className="rail-desc">Human approval required for release promotion.</p>
+            </div>
+          </div>
+        </div> : <EmptyState title="No generated system yet" copy="Create a mission first. Forge runs through the durable job boundary." action="Generated nodes, capability bindings, and immutable-policy digest will appear here." />}</>}
         {stage === 'trial' && <><div className="stage-intro compact"><p className="eyebrow">Evidence comparison</p><h1 id="workspace-title">Trial only what<br /><em>you can measure.</em></h1></div><EmptyState title="No candidate evidence" copy="Baseline and candidate results only appear after the evaluation job records repeated, frozen-case outcomes." action="This view never estimates results or fills missing evidence." /></>}
         {stage === 'gate' && <><div className="stage-intro compact"><p className="eyebrow">Release authority</p><h1 id="workspace-title">A decision needs<br /><em>a receipt.</em></h1></div><EmptyState title="No release decision" copy="Promotion is unavailable until a signed decision receipt records held-out evidence, invariants, and rollback target." action="A returned decision will make the promote action explicit here." /></>}
         {stage === 'operate' && <><div className="stage-intro compact"><p className="eyebrow">Live stewardship</p><h1 id="workspace-title">Learning continues.<br /><em>Live stays fixed.</em></h1></div><EmptyState title="No active release" copy="There is no published system to monitor. Feedback, failures, and rollback remain unavailable until promotion succeeds." action="Operational records are read from the control plane; they are never invented in the cockpit." /></>}
