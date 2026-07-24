@@ -1,4 +1,4 @@
-"""Load the reviewed EvoAgentX corpus without exposing held-out optimizer data."""
+"""Load optimizer-safe corpus data without deserializing held-out case bodies."""
 
 from __future__ import annotations
 
@@ -10,12 +10,13 @@ from urllib.parse import urlparse
 
 from evox_api.domain.contracts import EvaluationCase, EvaluationSplit, ResolutionDisposition
 
-_SPLIT_FILES = {"train": "train.json", "dev": "dev.json", "heldout": "release-gate/heldout.json"}
+_OPTIMIZER_SPLIT_FILES = {"train": "train.json", "dev": "dev.json"}
 _SPLIT_ENUMS = {
     "train": EvaluationSplit.TRAIN,
     "dev": EvaluationSplit.DEV,
     "heldout": EvaluationSplit.HELD_OUT,
 }
+_HELDOUT_PATH = Path("release-gate/heldout.json")
 _REQUIRED_CASE_FIELDS = frozenset(
     {
         "id",
@@ -66,9 +67,19 @@ class CorpusCase:
 
 @dataclass(frozen=True)
 class CorpusBundle:
-    """Optimizer-safe corpus cases and the pinned aggregate lock digest."""
+    """Train/dev evaluation cases injected into optimizer code."""
 
     optimizer_cases: tuple[EvaluationCase, ...]
+    lock_digest: str
+
+
+@dataclass(frozen=True)
+class _PublicCorpusValidation:
+    raw_optimizer_cases: dict[str, list[dict[str, object]]]
+    optimizer_cases: dict[str, tuple[CorpusCase, ...]]
+    sources_by_number: dict[int, dict[str, object]]
+    lock: dict[str, object]
+    heldout_manifest: list[dict[str, object]]
     lock_digest: str
 
 
@@ -76,6 +87,13 @@ def canonical_sha256(value: object) -> str:
     """Hash JSON using the corpus's stable sorted compact representation."""
     serialized = json.dumps(value, ensure_ascii=True, separators=(",", ":"), sort_keys=True)
     return sha256(serialized.encode("utf-8")).hexdigest()
+
+
+def _raw_file_sha256(path: Path) -> str:
+    try:
+        return sha256(path.read_bytes()).hexdigest()
+    except OSError as error:
+        raise CorpusValidationError(f"cannot read {path}: {error}") from error
 
 
 def _read_json(path: Path) -> object:
@@ -142,13 +160,15 @@ def _validate_case(case: object, split: str) -> CorpusCase:
     )
 
 
-def _load_cases(
+def _load_optimizer_cases(
     corpus_dir: Path, split: str
 ) -> tuple[list[dict[str, object]], tuple[CorpusCase, ...]]:
-    cases = _read_json(corpus_dir / _SPLIT_FILES[split])
+    if split not in _OPTIMIZER_SPLIT_FILES:
+        raise CorpusValidationError("only train and dev cases may be loaded by the public corpus")
+    cases = _read_json(corpus_dir / _OPTIMIZER_SPLIT_FILES[split])
     if not isinstance(cases, list):
-        raise CorpusValidationError(f"{_SPLIT_FILES[split]} must contain a list")
-    raw_cases = []
+        raise CorpusValidationError(f"{_OPTIMIZER_SPLIT_FILES[split]} must contain a list")
+    raw_cases: list[dict[str, object]] = []
     corpus_cases = []
     for case in cases:
         if not isinstance(case, dict):
@@ -156,6 +176,18 @@ def _load_cases(
         raw_cases.append(case)
         corpus_cases.append(_validate_case(case, split))
     return raw_cases, tuple(corpus_cases)
+
+
+def _load_heldout_manifest(corpus_dir: Path) -> list[dict[str, object]]:
+    manifest = _read_json(corpus_dir / "heldout-manifest.json")
+    if not isinstance(manifest, dict) or not isinstance(manifest.get("cases"), list):
+        raise CorpusValidationError("heldout-manifest.json must contain a cases list")
+    cases = manifest["cases"]
+    if len(cases) != _EXPECTED_SPLITS["heldout"]:
+        raise CorpusValidationError("held-out manifest must contain exactly three cases")
+    if not all(isinstance(case, dict) for case in cases):
+        raise CorpusValidationError("held-out manifest contains a non-object case")
+    return cases
 
 
 def _validate_sources(sources: object, case_ids: set[str]) -> dict[int, dict[str, object]]:
@@ -196,10 +228,10 @@ def _validate_sources(sources: object, case_ids: set[str]) -> dict[int, dict[str
 
 
 def _validate_source_links(
-    raw_by_split: dict[str, list[dict[str, object]]],
+    raw_cases: dict[str, list[dict[str, object]]],
     sources_by_number: dict[int, dict[str, object]],
 ) -> None:
-    for cases in raw_by_split.values():
+    for cases in raw_cases.values():
         for case in cases:
             source = sources_by_number[case["source_issue_number"]]
             if case["closed_at"] != source["closed_at"]:
@@ -212,10 +244,33 @@ def _validate_source_links(
                 )
 
 
+def _validate_manifest_sources(
+    manifest_cases: list[dict[str, object]],
+    sources_by_number: dict[int, dict[str, object]],
+) -> None:
+    for case in manifest_cases:
+        case_id = case.get("id")
+        if not isinstance(case_id, str) or not case_id.startswith("evoagentx-"):
+            raise CorpusValidationError("held-out manifest contains an invalid id")
+        try:
+            number = int(case_id.removeprefix("evoagentx-"))
+        except ValueError as error:
+            raise CorpusValidationError("held-out manifest contains an invalid id") from error
+        source = sources_by_number.get(number)
+        if source is None or case.get("source_url") != source["url"]:
+            raise CorpusValidationError("held-out manifest contains an invalid source URL")
+        if case.get("resolution_evidence") != source["resolution_evidence_urls"]:
+            raise CorpusValidationError(
+                "held-out manifest resolution evidence does not match source"
+            )
+
+
 def _validate_lock(
+    corpus_dir: Path,
     lock: object,
     sources_by_number: dict[int, dict[str, object]],
-    raw_by_split: dict[str, list[dict[str, object]]],
+    raw_optimizer_cases: dict[str, list[dict[str, object]]],
+    heldout_manifest: list[dict[str, object]],
 ) -> str:
     if not isinstance(lock, dict) or lock.get("splits") != _EXPECTED_SPLITS:
         raise CorpusValidationError("LOCK.json must pin the 8/4/3 split")
@@ -228,14 +283,24 @@ def _validate_lock(
     sources = [sources_by_number[number] for number in sorted(sources_by_number)]
     if lock.get("source_records_sha256") != canonical_sha256(sources):
         raise CorpusValidationError("LOCK.json source_records_sha256 does not match source records")
-    all_cases = sorted(
-        (case for cases in raw_by_split.values() for case in cases),
+    optimizer_cases = sorted(
+        (case for cases in raw_optimizer_cases.values() for case in cases),
         key=lambda case: str(case["id"]),
     )
-    if lock.get("curated_cases_sha256") != canonical_sha256(all_cases):
-        raise CorpusValidationError("LOCK.json curated_cases_sha256 does not match curated cases")
+    if lock.get("optimizer_cases_sha256") != canonical_sha256(optimizer_cases):
+        raise CorpusValidationError(
+            "LOCK.json optimizer_cases_sha256 does not match optimizer cases"
+        )
+    if lock.get("heldout_content_sha256") != _raw_file_sha256(corpus_dir / _HELDOUT_PATH):
+        raise CorpusValidationError(
+            "LOCK.json heldout_content_sha256 does not match release corpus"
+        )
     membership = {
-        split: [str(case["id"]) for case in cases] for split, cases in raw_by_split.items()
+        **{
+            split: [str(case["id"]) for case in cases]
+            for split, cases in raw_optimizer_cases.items()
+        },
+        "heldout": [str(case["id"]) for case in heldout_manifest],
     }
     if lock.get("split_membership") != membership:
         raise CorpusValidationError("LOCK.json split_membership does not match curated cases")
@@ -249,26 +314,8 @@ def _validate_lock(
     return aggregate_digest
 
 
-def _validate_manifest(corpus_dir: Path, heldout: list[dict[str, object]]) -> None:
-    manifest = _read_json(corpus_dir / "heldout-manifest.json")
-    if not isinstance(manifest, dict) or not isinstance(manifest.get("cases"), list):
-        raise CorpusValidationError("heldout-manifest.json must contain a cases list")
-    expected = [
-        {
-            "id": case["id"],
-            "source_url": case["source_url"],
-            "title": case["title"],
-            "resolution_evidence": case["resolution_evidence"],
-        }
-        for case in heldout
-    ]
-    if manifest["cases"] != expected:
-        raise CorpusValidationError(
-            "heldout-manifest.json does not match release-gated case provenance"
-        )
-
-
-def _load_validated(corpus_dir: Path) -> tuple[dict[str, tuple[CorpusCase, ...]], str]:
+def _validate_public_corpus(corpus_dir: Path) -> _PublicCorpusValidation:
+    """Validate public inputs plus held-out metadata and raw-byte content digest only."""
     schema = _read_json(corpus_dir / "schema.json")
     if (
         not isinstance(schema, dict)
@@ -276,42 +323,50 @@ def _load_validated(corpus_dir: Path) -> tuple[dict[str, tuple[CorpusCase, ...]]
         or schema.get("additionalProperties") is not False
     ):
         raise CorpusValidationError("schema.json must exactly describe the required case fields")
-    raw_by_split: dict[str, list[dict[str, object]]] = {}
-    validated_by_split: dict[str, tuple[CorpusCase, ...]] = {}
-    for split in _SPLIT_FILES:
-        raw_cases, corpus_cases = _load_cases(corpus_dir, split)
-        if len({case.id for case in corpus_cases}) != _EXPECTED_SPLITS[split]:
+    raw_optimizer_cases: dict[str, list[dict[str, object]]] = {}
+    optimizer_cases: dict[str, tuple[CorpusCase, ...]] = {}
+    for split in _OPTIMIZER_SPLIT_FILES:
+        raw_cases, cases = _load_optimizer_cases(corpus_dir, split)
+        if len({case.id for case in cases}) != _EXPECTED_SPLITS[split]:
             raise CorpusValidationError(
                 f"{split} split does not match its locked count or contains duplicate IDs"
             )
-        raw_by_split[split] = raw_cases
-        validated_by_split[split] = corpus_cases
-    all_ids = [case.id for cases in validated_by_split.values() for case in cases]
-    if len(set(all_ids)) != len(all_ids):
+        raw_optimizer_cases[split] = raw_cases
+        optimizer_cases[split] = cases
+    public_ids = {case.id for cases in optimizer_cases.values() for case in cases}
+    if len(public_ids) != sum(_EXPECTED_SPLITS[split] for split in _OPTIMIZER_SPLIT_FILES):
         raise CorpusValidationError("an issue appears in more than one split")
+    heldout_manifest = _load_heldout_manifest(corpus_dir)
+    heldout_ids = {str(case["id"]) for case in heldout_manifest if isinstance(case.get("id"), str)}
+    if len(heldout_ids) != _EXPECTED_SPLITS["heldout"] or public_ids & heldout_ids:
+        raise CorpusValidationError("held-out manifest has duplicate or public issue IDs")
     sources_by_number = _validate_sources(
-        _read_json(corpus_dir / "sources.evoagentx-issues.json"), set(all_ids)
+        _read_json(corpus_dir / "sources.evoagentx-issues.json"), public_ids | heldout_ids
     )
-    _validate_source_links(raw_by_split, sources_by_number)
+    _validate_source_links(raw_optimizer_cases, sources_by_number)
+    _validate_manifest_sources(heldout_manifest, sources_by_number)
+    lock = _read_json(corpus_dir / "LOCK.json")
     lock_digest = _validate_lock(
-        _read_json(corpus_dir / "LOCK.json"), sources_by_number, raw_by_split
+        corpus_dir, lock, sources_by_number, raw_optimizer_cases, heldout_manifest
     )
-    _validate_manifest(corpus_dir, raw_by_split["heldout"])
-    return validated_by_split, lock_digest
+    if not isinstance(lock, dict):
+        raise CorpusValidationError("LOCK.json must contain an object")
+    return _PublicCorpusValidation(
+        raw_optimizer_cases=raw_optimizer_cases,
+        optimizer_cases=optimizer_cases,
+        sources_by_number=sources_by_number,
+        lock=lock,
+        heldout_manifest=heldout_manifest,
+        lock_digest=lock_digest,
+    )
 
 
 def load_corpus(corpus_dir: Path, mission_id: str) -> CorpusBundle:
-    """Load train/dev cases only; held-out content is never exported in this bundle."""
-    cases_by_split, lock_digest = _load_validated(corpus_dir)
+    """Load only train/dev cases for injection into optimizer code."""
+    validated = _validate_public_corpus(corpus_dir)
     optimizer_cases = tuple(
         case.to_evaluation_case(mission_id)
-        for split in ("train", "dev")
-        for case in cases_by_split[split]
+        for split in _OPTIMIZER_SPLIT_FILES
+        for case in validated.optimizer_cases[split]
     )
-    return CorpusBundle(optimizer_cases=optimizer_cases, lock_digest=lock_digest)
-
-
-def load_release_cases(corpus_dir: Path, mission_id: str) -> tuple[EvaluationCase, ...]:
-    """Load the complete independently evaluated held-out split for release use only."""
-    cases_by_split, _ = _load_validated(corpus_dir)
-    return tuple(case.to_evaluation_case(mission_id) for case in cases_by_split["heldout"])
+    return CorpusBundle(optimizer_cases=optimizer_cases, lock_digest=validated.lock_digest)

@@ -6,7 +6,8 @@ import json
 from dataclasses import dataclass
 from pathlib import Path
 
-from evox_api.corpus.loader import CorpusValidationError, load_corpus, load_release_cases
+from evox_api.corpus.loader import CorpusValidationError, load_corpus
+from evox_api.release.corpus_loader import load_release_cases
 
 OPTIMIZER_SPLITS = frozenset({"train", "dev"})
 
@@ -37,7 +38,7 @@ def load_optimizer_cases(corpus_dir: Path, split: str) -> list[dict[str, object]
         raise CorpusValidationError(
             "held-out cases are release-gated and cannot be loaded by optimizer code"
         )
-    validate_corpus(corpus_dir)
+    load_corpus(corpus_dir, "corpus-validation")
     cases = json.loads((corpus_dir / f"{split}.json").read_text(encoding="utf-8"))
     if not isinstance(cases, list):
         raise CorpusValidationError(f"{split}.json must contain a list")

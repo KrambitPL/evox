@@ -14,9 +14,12 @@ canonical GitHub timeline closing event; it never substitutes another issue.
 
 `heldout-manifest.json` deliberately exposes only provenance and identifiers.
 Hand-reviewable held-out bodies are isolated under `release-gate/`; `load_corpus()`
-exports only `train` and `dev`, while `load_release_cases()` is the separate release-only
-path. Both validate the entire corpus and its content lock before returning data.
+exports only `train` and `dev`, validates held-out provenance through its manifest and
+raw-content digest, and never deserializes held-out case bodies. The separate
+`evox_api.release.corpus_loader.load_release_cases()` release-evaluator boundary is the
+only path that deserializes and returns held-out `EvaluationCase` values.
 
 `LOCK.json` pins canonical SHA-256 digests for the fetched source records and all
-curated cases, exact split membership, documentation anchors, and an aggregate digest.
-Canonical hashing uses sorted, compact JSON (`sort_keys=True`, separators `(',', ':')`).
+curated cases, optimizer cases, the raw held-out content, exact split membership,
+documentation anchors, and an aggregate digest. Canonical hashing uses sorted, compact
+JSON (`sort_keys=True`, separators `(',', ':')`).
