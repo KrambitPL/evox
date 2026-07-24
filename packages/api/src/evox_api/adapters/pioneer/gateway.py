@@ -124,11 +124,9 @@ class PioneerModelGateway:
                 "invalid_pioneer_request", "Pioneer model and prompt must both be non-empty."
             )
         request_id = correlation_id or str(uuid.uuid4())
-        payload = {
-            "model": model,
-            "messages": [{"role": "user", "content": prompt}],
-            "stream": False,
-        }
+        payload = self._completion_payload(
+            model=model, messages=[{"role": "user", "content": prompt}]
+        )
         if pioneer_schema is not None:
             self._validate_pioneer_schema(pioneer_schema)
             payload["schema"] = dict(pioneer_schema)
@@ -136,6 +134,64 @@ class PioneerModelGateway:
         return self._parse_response(
             wire_response, model=model, correlation_id=request_id, latency_ms=latency_ms
         )
+
+    async def generate_messages_response(
+        self,
+        *,
+        model: str,
+        messages: list[dict[str, object]],
+        correlation_id: str | None = None,
+    ) -> PioneerResponse:
+        """Generate from an intact chat transcript through Pioneer's only model route."""
+        payload = self._completion_payload(model=model, messages=messages)
+        request_id = correlation_id or str(uuid.uuid4())
+        wire_response, latency_ms = await self._post_completion(payload, request_id)
+        return self._parse_response(
+            wire_response, model=model, correlation_id=request_id, latency_ms=latency_ms
+        )
+
+    async def require_model(self, model: str) -> None:
+        """Fail closed unless the explicitly selected model is live at Pioneer."""
+        if not model.strip():
+            raise IntegrationUnavailable("pioneer")
+        health = await self.health_check()
+        if not health.healthy or model not in health.models:
+            raise IntegrationUnavailable("pioneer")
+
+    async def embed(
+        self,
+        *,
+        model: str,
+        text: str,
+        expected_dimensions: int,
+        correlation_id: str | None = None,
+    ) -> list[float]:
+        """Create one Pioneer embedding and enforce Actian's configured vector size."""
+        if not model.strip() or not text.strip() or expected_dimensions < 1:
+            raise PioneerGatewayError(
+                "invalid_pioneer_request",
+                "Pioneer embedding model, input, and dimensions must be configured.",
+            )
+        request_id = correlation_id or str(uuid.uuid4())
+        body, _ = await self._post_json(
+            path="/embeddings",
+            payload={"model": model, "input": text},
+            correlation_id=request_id,
+        )
+        try:
+            raw_vector = body["data"][0]["embedding"]
+            if not isinstance(raw_vector, list):
+                raise TypeError
+            vector = [float(value) for value in raw_vector]
+        except (IndexError, KeyError, TypeError, ValueError) as error:
+            raise PioneerGatewayError(
+                "invalid_pioneer_response",
+                "Pioneer returned an invalid embedding response.",
+                details={"correlation_id": request_id},
+            ) from error
+        if len(vector) != expected_dimensions:
+            raise IntegrationUnavailable("pioneer")
+        return vector
 
     async def generate_structured(
         self,
@@ -185,11 +241,18 @@ class PioneerModelGateway:
     async def _post_completion(
         self, payload: dict[str, Any], correlation_id: str
     ) -> tuple[dict[str, Any], float]:
+        return await self._post_json(
+            path="/chat/completions", payload=payload, correlation_id=correlation_id
+        )
+
+    async def _post_json(
+        self, *, path: str, payload: dict[str, Any], correlation_id: str
+    ) -> tuple[dict[str, Any], float]:
         for attempt in range(1, self._settings.max_attempts + 1):
             started = time.perf_counter()
             try:
                 response = await self._client.post(
-                    "/chat/completions", json=payload, headers=self._headers(correlation_id)
+                    path, json=payload, headers=self._headers(correlation_id)
                 )
             except httpx.RequestError as error:
                 if attempt == self._settings.max_attempts:
@@ -228,6 +291,25 @@ class PioneerModelGateway:
                 )
             return body, self._elapsed_ms(started)
         raise AssertionError("Pioneer retry loop must return or raise")
+
+    @staticmethod
+    def _completion_payload(
+        *, model: str, messages: list[dict[str, object]]
+    ) -> dict[str, object]:
+        if not model.strip() or not messages:
+            raise PioneerGatewayError(
+                "invalid_pioneer_request", "Pioneer model and messages must be non-empty."
+            )
+        normalized: list[dict[str, object]] = []
+        for message in messages:
+            role = message.get("role")
+            content = message.get("content")
+            if role not in {"system", "user", "assistant", "tool"} or content is None:
+                raise PioneerGatewayError(
+                    "invalid_pioneer_request", "Pioneer received an invalid chat message."
+                )
+            normalized.append(dict(message))
+        return {"model": model, "messages": normalized, "stream": False}
 
     def _parse_response(
         self, body: dict[str, Any], *, model: str, correlation_id: str, latency_ms: float

@@ -1,5 +1,6 @@
 """Fail-closed Guild.ai publication adapter."""
 
+from .cli import GuildCliPublicationClient
 from .publication import (
     GuildPublicationAdapter,
     GuildPublicationError,
@@ -8,6 +9,7 @@ from .publication import (
 )
 
 __all__ = [
+    "GuildCliPublicationClient",
     "GuildPublicationAdapter",
     "GuildPublicationError",
     "GuildReleaseState",

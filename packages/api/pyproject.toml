@@ -7,7 +7,7 @@ dependencies = [
     "actian-vectorai-client==1.0.1",
     "band-sdk==1.2.0",
     "boto3>=1.35,<2.0",
-    "evoagentx==0.1.4",
+    "evoagentx[tools]==0.1.4",
     "fastapi>=0.115,<1.0",
     "httpx>=0.28,<1.0",
     "pydantic>=2.10,<3.0",
