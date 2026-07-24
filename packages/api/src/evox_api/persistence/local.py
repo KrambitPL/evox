@@ -11,6 +11,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path, PurePosixPath
 from typing import Any, Generic, TypeVar
+from urllib.parse import unquote, urlparse
 
 from pydantic import BaseModel
 
@@ -231,11 +232,14 @@ class LocalArtifactStore:
         return destination.as_uri()
 
     async def get_json(self, reference: str) -> dict[str, Any]:
+        parsed = urlparse(reference)
+        if parsed.scheme != "file" or parsed.netloc:
+            raise ValueError("Artifact reference must be a local file URI.")
         try:
-            path = Path(reference.removeprefix("file://")).resolve(strict=True)
+            path = Path(unquote(parsed.path)).resolve(strict=True)
         except OSError as error:
             raise ValueError("Artifact reference does not resolve to a local file.") from error
-        if not reference.startswith("file://") or not path.is_relative_to(self._evidence_dir):
+        if not path.is_relative_to(self._evidence_dir):
             raise ValueError("Artifact reference is outside the configured evidence directory.")
         return json.loads(path.read_text(encoding="utf-8"))
 

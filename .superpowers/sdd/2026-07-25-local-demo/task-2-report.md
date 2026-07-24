@@ -94,3 +94,53 @@ All checks passed!
 ## Concerns
 
 None. The only test warning is FastAPI/Starlette's existing `httpx` deprecation warning.
+
+## Fix round 1 — truthful readiness and local adapter hardening
+
+### RED
+
+After adding the readiness, idle-backoff, URI-escaped artifact, and typed-composition
+regression tests, the focused integration test could not import the missing loop helper:
+
+```text
+$ uv run --package evox-api pytest packages/api/tests/integration/test_local_runtime.py -q
+ImportError: cannot import name 'run_worker_loop' from 'evox_api.jobs.worker'
+```
+
+This was the expected missing idle-backoff boundary before implementation.
+
+### GREEN
+
+```text
+$ uv run --package evox-api pytest packages/api/tests/integration/test_local_runtime.py packages/api/tests/contract/test_persistence_and_jobs.py packages/api/tests/contract/test_openapi_contract.py -q
+20 passed, 1 warning
+
+$ uv run --package evox-api pytest packages/api/tests -q
+91 passed, 1 warning
+
+$ uv run --package evox-api ruff check packages/api/src packages/api/tests
+All checks passed!
+```
+
+`git diff --check` passed.
+
+### Changes and self-review
+
+- `build_runtime_from_environment()` and the worker entry point now accept an injected
+  handler registry. A registry must be non-empty for the runtime to be ready; a bare
+  Task 2 runtime truthfully reports `/readyz` as 503 until a later task supplies real
+  lifecycle handlers.
+- The local and AWS worker compositions reject an empty handler registry instead of
+  starting workers that would fail every queued job.
+- `run_worker_loop()` applies a 50 ms exponential idle backoff capped at one second and
+  resets immediately after work. It introduces no fake queue, fallback handler, or
+  synthetic work.
+- `LocalArtifactStore.get_json()` parses file URIs and URI-decodes their paths before
+  strict resolution and configured-root containment checks. This correctly round-trips
+  evidence names containing spaces and `#` while rejecting non-local or out-of-root URIs.
+- `LocalJobQueue.enqueue()` now requires `Job`, and `LocalJobWorker` receives its
+  repository explicitly rather than reaching into queue internals.
+
+### Concerns
+
+None. The same existing FastAPI/Starlette `httpx` deprecation warning remains.

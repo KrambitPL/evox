@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import get_type_hints
 
 import pytest
 from fastapi.testclient import TestClient
@@ -23,6 +24,7 @@ from evox_api.domain.contracts import (
     immutable_policy_digest,
 )
 from evox_api.jobs.local import LocalJobQueue, LocalJobWorker
+from evox_api.jobs.worker import run_worker_loop
 from evox_api.main import build_runtime_from_environment, create_app
 from evox_api.persistence.errors import PersistenceConfigurationError
 from evox_api.persistence.local import LocalSettings, LocalStore
@@ -112,12 +114,12 @@ def test_local_worker_claims_once_and_completion_survives_restart(tmp_path: Path
         await first.jobs.save(job())
         queue = LocalJobQueue(first.jobs)
         await queue.enqueue(job())
-        worker = LocalJobWorker(queue, {JobType.RUN: handler})
+        worker = LocalJobWorker(queue, first.jobs, {JobType.RUN: handler})
         assert await worker.process_once() == 1
         first.close()
 
         second = LocalStore(configured)
-        restarted = LocalJobWorker(LocalJobQueue(second.jobs), {JobType.RUN: handler})
+        restarted = LocalJobWorker(LocalJobQueue(second.jobs), second.jobs, {JobType.RUN: handler})
         assert await restarted.process_once() == 0
         completed = await second.jobs.get("job-local-runtime-001")
         assert completed is not None
@@ -157,15 +159,71 @@ def test_aws_runtime_still_requires_aws_inputs() -> None:
 
 
 def test_readyz_reports_only_a_configured_ready_runtime(tmp_path: Path) -> None:
+    environment = {
+        "EVOX_RUNTIME_MODE": "local",
+        "EVOX_LOCAL_DATABASE_PATH": str(tmp_path / "evox.sqlite3"),
+        "EVOX_LOCAL_EVIDENCE_DIR": str(tmp_path / "evidence"),
+    }
+    unhandled_runtime = build_runtime_from_environment(environment)
+
+    assert TestClient(create_app(unhandled_runtime)).get("/readyz").status_code == 503
+
+    async def run_handler(_: Job) -> str:
+        return "file:///evidence/result.json"
+
     runtime = build_runtime_from_environment(
-        {
-            "EVOX_RUNTIME_MODE": "local",
-            "EVOX_LOCAL_DATABASE_PATH": str(tmp_path / "evox.sqlite3"),
-            "EVOX_LOCAL_EVIDENCE_DIR": str(tmp_path / "evidence"),
-        }
+        environment,
+        handlers={JobType.RUN: run_handler},
     )
 
     response = TestClient(create_app(runtime)).get("/readyz")
 
     assert response.status_code == 200
     assert response.json() == {"status": "ready"}
+
+
+def test_local_artifacts_round_trip_uri_escaped_evidence_paths(tmp_path: Path) -> None:
+    async def scenario() -> None:
+        store = LocalStore(settings(tmp_path))
+        reference = await store.artifacts.put_json(
+            "evidence with spaces/result #1.json", {"score": 1}
+        )
+
+        assert "%20" in reference
+        assert "%23" in reference
+        assert await store.artifacts.get_json(reference) == {"score": 1}
+        store.close()
+
+    asyncio.run(scenario())
+
+
+def test_local_queue_and_worker_compose_through_typed_jobs() -> None:
+    assert get_type_hints(LocalJobQueue.enqueue)["job"] is Job
+
+
+def test_worker_loop_backs_off_only_when_the_queue_is_idle() -> None:
+    class StopWorkerLoop(Exception):
+        pass
+
+    class Worker:
+        def __init__(self) -> None:
+            self.results = iter((0, 0, 1))
+
+        async def process_once(self) -> int:
+            try:
+                return next(self.results)
+            except StopIteration as error:
+                raise StopWorkerLoop from error
+
+    waits: list[float] = []
+
+    async def idle_sleep(delay: float) -> None:
+        waits.append(delay)
+
+    async def scenario() -> None:
+        with pytest.raises(StopWorkerLoop):
+            await run_worker_loop(Worker(), idle_sleep=idle_sleep)
+
+    asyncio.run(scenario())
+
+    assert waits == [0.05, 0.1]

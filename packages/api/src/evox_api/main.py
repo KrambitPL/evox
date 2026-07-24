@@ -22,6 +22,7 @@ from evox_api.domain.contracts import (
 )
 from evox_api.domain.errors import DomainError, ImmutablePolicyViolation, IntegrationUnavailable
 from evox_api.integrations import integration_health
+from evox_api.jobs.dispatcher import JobHandler
 from evox_api.jobs.local import LocalJobQueue
 from evox_api.jobs.queue import SqsJobQueue
 from evox_api.persistence import (
@@ -87,8 +88,11 @@ def build_runtime() -> ApplicationRuntime:
 
 def build_runtime_from_environment(
     environment: Mapping[str, str] | None = None,
+    *,
+    handlers: Mapping[JobType, JobHandler] | None = None,
 ) -> ApplicationRuntime:
     source = os.environ if environment is None else environment
+    handler_registry = dict(handlers or {})
     runtime_mode = source.get("EVOX_RUNTIME_MODE")
     if runtime_mode == "local":
         store = LocalStore(LocalSettings.from_environment(source))
@@ -103,7 +107,7 @@ def build_runtime_from_environment(
             releases=store.releases,
             evaluations=store.evaluations,
             persistence_ready=store.ready,
-            worker_ready=lambda: True,
+            worker_ready=lambda: bool(handler_registry),
             corpus_ready=_corpus_lock_ready,
             runtime_configured=True,
         )
@@ -120,7 +124,7 @@ def build_runtime_from_environment(
             releases=DynamoReleaseRepository(aws.dynamodb_table),
             evaluations=DynamoEvaluationRepository(aws.dynamodb_table),
             persistence_ready=lambda: True,
-            worker_ready=lambda: True,
+            worker_ready=lambda: bool(handler_registry),
             corpus_ready=_corpus_lock_ready,
             runtime_configured=True,
         )
