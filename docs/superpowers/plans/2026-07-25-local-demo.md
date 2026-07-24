@@ -214,6 +214,13 @@ Expected: all focused tests and Ruff pass. Commit as
 - Create: `packages/api/src/evox_api/application/__init__.py`
 - Create: `packages/api/src/evox_api/application/lifecycle.py`
 - Create: `packages/api/src/evox_api/application/composition.py`
+- Create: `packages/release-evaluator/pyproject.toml`
+- Create: `packages/release-evaluator/src/evox_release_evaluator/__init__.py`
+- Create: `packages/release-evaluator/src/evox_release_evaluator/main.py`
+- Create: `packages/release-evaluator/tests/test_release_boundary.py`
+- Create: `Dockerfile.release-evaluator`
+- Modify: `Dockerfile.api`
+- Modify: `pyproject.toml`
 - Modify: `packages/api/pyproject.toml`
 - Modify: `uv.lock`
 - Modify: `packages/api/src/evox_api/jobs/worker.py`
@@ -244,6 +251,13 @@ every outcome, Senso citations on every successful resolution, Pioneer correlati
 Band correlation ID, Guild release/rollback IDs, and terminal job result references.
 Also assert any missing sponsor stops the relevant job with `FAILED` and an explicit safe
 integration name.
+
+Add a boundary test that builds/inspects the ordinary API worker package without the
+release-evaluator package or `corpus/release-gate`, launches the evaluator through its
+separate console process with an explicitly injected `ReleaseCorpusSource`, and asserts
+the optimizer child receives only serialized train/dev `CorpusBundle` data: no corpus
+directory, source snapshot, held-out file, release capability, or release-module import
+path.
 
 - [ ] **Step 2: Run focused tests and observe missing composition failures**
 
@@ -280,6 +294,14 @@ calls the raw-`eval` structure parser. Do not permit the SDK to add/remove tasks
 change models/capabilities/schemas, or evaluate a candidate before Evox invariant checks.
 Drive the public `evaluate`, snapshot, `step`, and restore operations explicitly so SDK
 exceptions propagate instead of being swallowed by `optimize()`.
+
+Move held-out deserialization from the API package into the separate
+`evox-release-evaluator` workspace package. The standard API/optimizer image must not copy
+or install that package and must not copy `corpus/release-gate` or the full source snapshot.
+It sends the frozen candidate/system IDs and artifact references to the evaluator process;
+the evaluator alone receives the release source capability and returns a signed evaluation
+artifact. Local mode launches the same separate console boundary with a sanitized
+environment. Never run candidate/optimizer code inside the evaluator process.
 
 - [ ] **Step 4: Implement operational sponsor clients**
 
