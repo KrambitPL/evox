@@ -10,6 +10,12 @@ from evox_api.ports.repositories import ClaimableJobRepository
 JobHandler = Callable[[Job], Awaitable[str]]
 
 
+def has_complete_handler_registry(handlers: Mapping[JobType, JobHandler]) -> bool:
+    """Return whether handlers cover exactly the job types the API can publish."""
+
+    return frozenset(handlers) == frozenset(JobType)
+
+
 class JobDispatcher:
     def __init__(
         self, repository: ClaimableJobRepository, handlers: Mapping[JobType, JobHandler]

@@ -24,7 +24,7 @@ from evox_api.domain.contracts import (
     immutable_policy_digest,
 )
 from evox_api.jobs.local import LocalJobQueue, LocalJobWorker
-from evox_api.jobs.worker import run_worker_loop
+from evox_api.jobs.worker import _require_handler_registry, run_worker_loop
 from evox_api.main import build_runtime_from_environment, create_app
 from evox_api.persistence.errors import PersistenceConfigurationError
 from evox_api.persistence.local import LocalSettings, LocalStore
@@ -171,11 +171,19 @@ def test_readyz_reports_only_a_configured_ready_runtime(tmp_path: Path) -> None:
     async def run_handler(_: Job) -> str:
         return "file:///evidence/result.json"
 
-    runtime = build_runtime_from_environment(
+    partially_handled_runtime = build_runtime_from_environment(
         environment,
         handlers={JobType.RUN: run_handler},
     )
 
+    assert TestClient(create_app(partially_handled_runtime)).get("/readyz").status_code == 503
+    with pytest.raises(PersistenceConfigurationError, match="all published job types"):
+        _require_handler_registry({JobType.RUN: run_handler})
+
+    complete_handlers = {job_type: run_handler for job_type in JobType}
+    runtime = build_runtime_from_environment(environment, handlers=complete_handlers)
+
+    assert _require_handler_registry(complete_handlers) == complete_handlers
     response = TestClient(create_app(runtime)).get("/readyz")
 
     assert response.status_code == 200

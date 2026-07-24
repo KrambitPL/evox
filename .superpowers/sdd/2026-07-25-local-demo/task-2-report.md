@@ -144,3 +144,47 @@ All checks passed!
 ### Concerns
 
 None. The same existing FastAPI/Starlette `httpx` deprecation warning remains.
+
+## Fix round 2 — complete published-job coverage
+
+### RED
+
+The readiness regression test first demonstrated that a `RUN`-only handler map was
+incorrectly sufficient:
+
+```text
+$ uv run --package evox-api pytest packages/api/tests/integration/test_local_runtime.py -q
+FAILED test_readyz_reports_only_a_configured_ready_runtime
+assert 200 == 503
+```
+
+### GREEN
+
+```text
+$ uv run --package evox-api pytest packages/api/tests/integration/test_local_runtime.py packages/api/tests/contract/test_persistence_and_jobs.py -q
+16 passed, 1 warning
+
+$ uv run --package evox-api pytest packages/api/tests -q
+91 passed, 1 warning
+
+$ uv run --package evox-api ruff check packages/api/src packages/api/tests
+All checks passed!
+```
+
+`git diff --check` passed.
+
+### Change and self-review
+
+- Handler readiness now requires key equality with the complete `JobType` enum, not a
+  merely non-empty mapping. This includes all six API-published job types: forge, run,
+  evaluation, evolution, promotion, and rollback.
+- A partial registry returns `/readyz` 503. The worker’s constructor validation also
+  rejects partial or otherwise non-exact registries before composing either local or AWS
+  workers.
+- The regression test asserts both the partial `RUN`-only failure and the complete
+  six-handler registry’s successful readiness and worker-registry validation.
+
+### Concerns
+
+None. Real implementations still belong to Task 3; Task 2 now fail-closes until their
+complete registry is injected.

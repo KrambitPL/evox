@@ -8,7 +8,7 @@ from evox_api.domain.contracts import JobType
 from evox_api.persistence import AwsPersistence, DynamoJobRepository, LocalSettings, LocalStore
 from evox_api.persistence.errors import PersistenceConfigurationError
 
-from .dispatcher import JobDispatcher, JobHandler
+from .dispatcher import JobDispatcher, JobHandler, has_complete_handler_registry
 from .local import LocalJobQueue, LocalJobWorker
 from .queue import SqsWorker
 
@@ -57,8 +57,10 @@ def _require_handler_registry(
     handlers: Mapping[JobType, JobHandler] | None,
 ) -> dict[JobType, JobHandler]:
     registry = dict(handlers or {})
-    if not registry:
-        raise PersistenceConfigurationError("A non-empty worker handler registry is required.")
+    if not has_complete_handler_registry(registry):
+        raise PersistenceConfigurationError(
+            "The worker handler registry must cover all published job types."
+        )
     return registry
 
 
