@@ -1,10 +1,40 @@
 {
   "corpus_id": "evoagentx-resolved-issues-v1",
   "source_repository": "https://github.com/EvoAgentX/EvoAgentX",
-  "splits": {"train": 8, "dev": 4, "heldout": 3},
+  "splits": {
+    "train": 8,
+    "dev": 4,
+    "heldout": 3
+  },
   "heldout_loading": "Release-gated: optimizer loaders may only load train or dev; held-out cases are supplied by the independent release evaluator.",
-  "documentation_sources": [
+  "documentation_anchors": [
     "https://evoagentx.github.io/EvoAgentX/",
     "https://evoagentx.github.io/EvoAgentX/api/optimizers.html"
-  ]
+  ],
+  "source_records_sha256": "f31cb95dca6f37d35b492f25b1efe908122dc912bc83ff5cac580d1a0b8a383c",
+  "curated_cases_sha256": "993133e485f03b62346391483fa5c554baecc6b9c7a9b0385b236c49518cdb45",
+  "split_membership": {
+    "train": [
+      "evoagentx-90",
+      "evoagentx-93",
+      "evoagentx-102",
+      "evoagentx-112",
+      "evoagentx-199",
+      "evoagentx-209",
+      "evoagentx-212",
+      "evoagentx-213"
+    ],
+    "dev": [
+      "evoagentx-223",
+      "evoagentx-224",
+      "evoagentx-231",
+      "evoagentx-233"
+    ],
+    "heldout": [
+      "evoagentx-87",
+      "evoagentx-234",
+      "evoagentx-238"
+    ]
+  },
+  "aggregate_sha256": "8f550399661963d1e66eb09e4ea33528d9abc882c758c54e97bfa48989a67389"
 }
