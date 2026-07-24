@@ -7,6 +7,7 @@ from evox_api.domain.contracts import (
     EvaluationCase,
     Job,
     JobId,
+    JobStatus,
     MissionContract,
     MissionId,
     ReleaseDecision,
@@ -30,8 +31,12 @@ class SystemRepository(Protocol):
 class EvaluationRepository(Protocol):
     async def list_for_mission(self, mission_id: MissionId) -> tuple[EvaluationCase, ...]: ...
 
+    async def save(self, evaluation: EvaluationCase) -> None: ...
+
 
 class OutcomeRepository(Protocol):
+    async def get(self, outcome_id: str) -> RunOutcome | None: ...
+
     async def save(self, outcome: RunOutcome) -> None: ...
 
 
@@ -42,6 +47,8 @@ class CandidateRepository(Protocol):
 
 
 class ReleaseRepository(Protocol):
+    async def get(self, release_id: str) -> ReleaseDecision | None: ...
+
     async def save(self, decision: ReleaseDecision) -> None: ...
 
 
@@ -49,6 +56,10 @@ class JobRepository(Protocol):
     async def get(self, job_id: JobId) -> Job | None: ...
 
     async def save(self, job: Job) -> None: ...
+
+
+class ClaimableJobRepository(JobRepository, Protocol):
+    async def compare_and_set(self, job: Job, *, expected_status: JobStatus) -> None: ...
 
 
 class QueueBoundary(Protocol):

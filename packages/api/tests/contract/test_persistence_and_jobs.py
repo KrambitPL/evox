@@ -6,7 +6,7 @@ from typing import Any
 
 import pytest
 
-from evox_api.domain.contracts import Job, JobStatus, JobType
+from evox_api.domain.contracts import Job, JobCommand, JobStatus, JobType
 from evox_api.jobs.dispatcher import JobDispatcher
 from evox_api.jobs.queue import SqsJobQueue
 from evox_api.persistence.aws import AwsSettings, DynamoJobRepository, S3ArtifactStore
@@ -23,6 +23,7 @@ def job(
     return Job(
         id="job-persistence-001",
         type=JobType.FORGE,
+        command=JobCommand(subject_id="mission_issue_resolver", input_text=None),
         status=status,
         created_at=now,
         updated_at=now,

@@ -8,6 +8,7 @@ from evox_api.domain.contracts import (
     CandidateReport,
     EvaluationMetrics,
     Job,
+    JobCommand,
     JobStatus,
     JobType,
     ReleaseDecision,
@@ -126,6 +127,7 @@ def test_job_is_a_durable_queued_operation_with_explicit_failure_support() -> No
     job = Job(
         id="job_001",
         type=JobType.FORGE,
+        command=JobCommand(subject_id="mission_issue_resolver", input_text=None),
         status=JobStatus.QUEUED,
         created_at=datetime.now(UTC),
         updated_at=datetime.now(UTC),

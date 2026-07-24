@@ -16,6 +16,7 @@ from evox_api.adapters.band.escalation import (
 )
 from evox_api.domain.contracts import (
     Job,
+    JobCommand,
     JobStatus,
     JobType,
     RunOutcome,
@@ -193,6 +194,7 @@ def test_job_queue_resumer_requeues_approval_and_fails_expiry() -> None:
             self.job = Job(
                 id="job-123",
                 type=JobType.RUN,
+                command=JobCommand(subject_id="system_issue_resolver_v1", input_text=None),
                 status=JobStatus.RUNNING,
                 created_at=datetime.now(UTC),
                 updated_at=datetime.now(UTC),

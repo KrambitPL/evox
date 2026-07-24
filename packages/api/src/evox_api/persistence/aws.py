@@ -149,6 +149,17 @@ class DynamoEvaluationRepository:
             for item in response.get("Items", [])
         )
 
+    async def save(self, evaluation: EvaluationCase) -> None:
+        self._table.put_item(
+            Item={
+                "pk": f"evaluation#{evaluation.mission_id}",
+                "sk": f"evaluation#{evaluation.id}",
+                "payload": evaluation.model_dump_json(),
+                "entity_type": "evaluation",
+            },
+            ConditionExpression="attribute_not_exists(pk) AND attribute_not_exists(sk)",
+        )
+
 
 class DynamoJobRepository(DynamoModelRepository[Job]):
     def __init__(self, table: Any) -> None:

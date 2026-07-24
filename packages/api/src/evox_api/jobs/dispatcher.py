@@ -4,15 +4,15 @@ from collections.abc import Awaitable, Callable, Mapping
 from datetime import UTC, datetime
 
 from evox_api.domain.contracts import Job, JobStatus, JobType
-from evox_api.persistence.aws import DynamoJobRepository
 from evox_api.persistence.errors import ConcurrencyConflict
+from evox_api.ports.repositories import ClaimableJobRepository
 
 JobHandler = Callable[[Job], Awaitable[str]]
 
 
 class JobDispatcher:
     def __init__(
-        self, repository: DynamoJobRepository, handlers: Mapping[JobType, JobHandler]
+        self, repository: ClaimableJobRepository, handlers: Mapping[JobType, JobHandler]
     ) -> None:
         self._repository = repository
         self._handlers = dict(handlers)
@@ -21,7 +21,9 @@ class JobDispatcher:
         queued = await self._repository.get(job_id)
         if queued is None:
             raise LookupError(f"Job {job_id} does not exist.")
-        running = queued.model_copy(update={"status": JobStatus.RUNNING, "updated_at": _now()})
+        running = queued.model_copy(
+            update={"status": JobStatus.RUNNING, "updated_at": _now(not_before=queued.updated_at)}
+        )
         await self._repository.compare_and_set(running, expected_status=JobStatus.QUEUED)
         handler = self._handlers.get(running.type)
         if handler is None:
@@ -33,14 +35,22 @@ class JobDispatcher:
         except Exception as error:
             return await self._fail(running, f"Job execution failed: {error}")
         completed = running.model_copy(
-            update={"status": JobStatus.SUCCEEDED, "result_ref": result_ref, "updated_at": _now()}
+            update={
+                "status": JobStatus.SUCCEEDED,
+                "result_ref": result_ref,
+                "updated_at": _now(not_before=running.updated_at),
+            }
         )
         await self._repository.compare_and_set(completed, expected_status=JobStatus.RUNNING)
         return completed
 
     async def _fail(self, running: Job, failure: str) -> Job:
         failed = running.model_copy(
-            update={"status": JobStatus.FAILED, "failure": failure, "updated_at": _now()}
+            update={
+                "status": JobStatus.FAILED,
+                "failure": failure,
+                "updated_at": _now(not_before=running.updated_at),
+            }
         )
         try:
             await self._repository.compare_and_set(failed, expected_status=JobStatus.RUNNING)
@@ -49,5 +59,5 @@ class JobDispatcher:
         return failed
 
 
-def _now() -> datetime:
-    return datetime.now(tz=UTC)
+def _now(*, not_before: datetime) -> datetime:
+    return max(datetime.now(tz=UTC), not_before)

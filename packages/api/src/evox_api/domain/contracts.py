@@ -79,6 +79,13 @@ class JobStatus(StrEnum):
     CANCELLED = "cancelled"
 
 
+class JobCommand(ContractModel):
+    """The complete route input required to reconstruct asynchronous work."""
+
+    subject_id: Identifier
+    input_text: str | None
+
+
 class BudgetPolicy(ContractModel):
     max_cost_usd: Annotated[float, Field(gt=0)]
     max_latency_ms: Annotated[int, Field(gt=0)]
@@ -327,6 +334,7 @@ class ReleaseDecision(ContractModel):
 class Job(ContractModel):
     id: JobId
     type: JobType
+    command: JobCommand
     status: JobStatus
     created_at: datetime
     updated_at: datetime

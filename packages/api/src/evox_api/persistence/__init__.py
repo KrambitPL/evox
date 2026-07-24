@@ -13,6 +13,18 @@ from .aws import (
     S3ArtifactStore,
 )
 from .errors import ConcurrencyConflict, PersistenceConfigurationError
+from .local import (
+    LocalArtifactStore,
+    LocalCandidateRepository,
+    LocalEvaluationRepository,
+    LocalJobRepository,
+    LocalMissionRepository,
+    LocalOutcomeRepository,
+    LocalReleaseRepository,
+    LocalSettings,
+    LocalStore,
+    LocalSystemRepository,
+)
 
 __all__ = [
     "AwsPersistence",
@@ -27,4 +39,14 @@ __all__ = [
     "DynamoSystemRepository",
     "PersistenceConfigurationError",
     "S3ArtifactStore",
+    "LocalArtifactStore",
+    "LocalCandidateRepository",
+    "LocalEvaluationRepository",
+    "LocalJobRepository",
+    "LocalMissionRepository",
+    "LocalOutcomeRepository",
+    "LocalReleaseRepository",
+    "LocalSettings",
+    "LocalStore",
+    "LocalSystemRepository",
 ]

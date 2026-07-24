@@ -10,6 +10,10 @@ from evox_api.domain.contracts import (
     EvaluationDatasets,
     EvaluationSplit,
     HitlPolicy,
+    Job,
+    JobCommand,
+    JobStatus,
+    JobType,
     MissionContract,
     MutableField,
     ResolutionDisposition,
@@ -119,3 +123,21 @@ def test_contract_timestamps_are_timezone_aware() -> None:
     timestamp = datetime.now(UTC)
 
     assert timestamp.tzinfo is UTC
+
+
+def test_job_requires_a_reconstructable_command() -> None:
+    timestamp = datetime.now(UTC)
+
+    job = Job(
+        id="job-command-001",
+        type=JobType.RUN,
+        command=JobCommand(subject_id="system_issue_resolver_v1", input_text="Resolve issue 123."),
+        status=JobStatus.QUEUED,
+        created_at=timestamp,
+        updated_at=timestamp,
+        result_ref=None,
+        failure=None,
+    )
+
+    assert job.command.subject_id == "system_issue_resolver_v1"
+    assert job.command.input_text == "Resolve issue 123."

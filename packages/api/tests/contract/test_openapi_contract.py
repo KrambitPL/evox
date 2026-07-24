@@ -3,6 +3,8 @@ from asyncio import run
 from pathlib import Path
 
 import pytest
+from fastapi import HTTPException
+from fastapi.testclient import TestClient
 from starlette.requests import Request
 
 from evox_api.domain.errors import DomainError, ImmutablePolicyViolation
@@ -38,19 +40,38 @@ def test_openapi_surface_matches_the_frozen_contract_fixture() -> None:
     assert json.loads(fixture_path.read_text()) == public_surface
 
 
-def test_unconfigured_integration_health_fails_closed_with_a_structured_error() -> None:
+def test_integration_health_does_not_construct_a_persistence_runtime(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    async def report_health() -> dict[str, list[dict[str, str]]]:
+        return {"services": [{"name": "Pioneer", "status": "unavailable", "detail": "Absent."}]}
+
+    monkeypatch.setattr("evox_api.main.integration_health", report_health)
     health_route = next(
         route for route in create_app().routes if route.path == "/v1/integrations/health"
     )
 
+    assert run(health_route.endpoint()) == {
+        "services": [{"name": "Pioneer", "status": "unavailable", "detail": "Absent."}]
+    }
+
+
+def test_unconfigured_persistence_endpoints_and_readiness_fail_closed() -> None:
+    app = create_app()
+    mission_route = next(route for route in app.routes if route.path == "/v1/missions/{id}")
+
     with pytest.raises(DomainError) as error:
-        run(health_route.endpoint())
+        run(mission_route.endpoint("mission_001"))
 
     assert error.value.payload().model_dump() == {
         "code": "integration_unavailable",
-        "message": "Integration health checks are not configured.",
-        "details": {"integration": "health"},
+        "message": "Persistence integration is not configured.",
+        "details": {"integration": "persistence"},
     }
+    with pytest.raises(HTTPException) as readiness_error:
+        run(next(route for route in app.routes if route.path == "/readyz").endpoint())
+    assert readiness_error.value.status_code == 503
+    assert TestClient(app).get("/readyz").status_code == 503
 
 
 def test_immutable_policy_violation_serializes_as_a_conflict_response() -> None:

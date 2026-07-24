@@ -1,0 +1,96 @@
+# Task 2 report — typed durable jobs and explicit local persistence
+
+## Result
+
+Implemented the explicit `local` and `aws` runtime boundary. Local state is held in a
+configured SQLite database with WAL, foreign keys, busy timeout, parameterized writes,
+and transactional `BEGIN IMMEDIATE` job status changes. Evidence JSON is persisted under
+the configured local root through same-directory temporary files and `os.replace`.
+
+Every job carries a typed `JobCommand`, so long-running routes retain the route subject
+and optional run input across process restarts. The API now has `/readyz`; `/healthz`
+remains liveness. Integration health can report without constructing a persistence
+runtime, while persistence-dependent routes fail closed without explicit configuration.
+
+## TDD evidence
+
+### RED
+
+The focused command was run immediately after adding the required behavior tests:
+
+```text
+$ uv run --package evox-api pytest packages/api/tests/contract/test_domain_contracts.py packages/api/tests/contract/test_persistence_and_jobs.py packages/api/tests/integration/test_local_runtime.py -q
+ERROR ...test_domain_contracts.py
+ImportError: cannot import name 'JobCommand' from 'evox_api.domain.contracts'
+ERROR ...test_persistence_and_jobs.py
+ImportError: cannot import name 'JobCommand' from 'evox_api.domain.contracts'
+ERROR ...test_local_runtime.py
+ImportError: cannot import name 'JobCommand' from 'evox_api.domain.contracts'
+3 errors during collection
+```
+
+This was the expected absence of the typed command and the local runtime adapters.
+
+The compatibility health test was also first run with an incorrect expected fail-closed
+message and failed against the established `IntegrationUnavailable` payload; it was then
+corrected to preserve that existing persistence error contract.
+
+### GREEN
+
+```text
+$ uv run --package evox-api pytest packages/api/tests/contract/test_domain_contracts.py packages/api/tests/contract/test_persistence_and_jobs.py packages/api/tests/integration/test_local_runtime.py -q
+20 passed, 1 warning
+
+$ uv run --package evox-api pytest packages/api/tests/contract packages/api/tests/integration/test_local_runtime.py packages/api/tests/unit/test_band_escalation.py -q
+38 passed, 1 warning
+
+$ uv run --package evox-api pytest packages/api/tests -q
+88 passed, 1 warning
+
+$ uv run --package evox-api ruff check packages/api/src packages/api/tests
+All checks passed!
+```
+
+`git diff --check` also passed.
+
+## Files changed
+
+- `packages/api/src/evox_api/domain/contracts.py`
+- `packages/api/src/evox_api/ports/repositories.py`
+- `packages/api/src/evox_api/persistence/local.py`
+- `packages/api/src/evox_api/persistence/__init__.py`
+- `packages/api/src/evox_api/persistence/aws.py`
+- `packages/api/src/evox_api/jobs/local.py`
+- `packages/api/src/evox_api/jobs/__init__.py`
+- `packages/api/src/evox_api/jobs/dispatcher.py`
+- `packages/api/src/evox_api/jobs/worker.py`
+- `packages/api/src/evox_api/main.py`
+- `packages/api/tests/contract/test_domain_contracts.py`
+- `packages/api/tests/contract/test_persistence_and_jobs.py`
+- `packages/api/tests/integration/test_local_runtime.py`
+- `packages/api/tests/contract/test_public_contracts.py`
+- `packages/api/tests/contract/test_openapi_contract.py`
+- `packages/api/tests/unit/test_band_escalation.py`
+
+## Design decisions and self-review
+
+- Runtime mode is mandatory and accepts only `local` or `aws`; local database/evidence
+  paths must be configured absolute paths. AWS continues through the pre-existing
+  `AwsSettings` validation and does not receive any local fallback.
+- `LocalStore` owns typed mission, system, evaluation, outcome, candidate, release, and
+  job repositories, plus a real artifact store. Payloads are canonical Pydantic JSON.
+- The durable local queue uses persisted queued job state. The dispatcher’s
+  compare-and-set transaction is the single atomic claim, so a restarted worker cannot
+  reprocess an already completed job.
+- Clock skew cannot make a persisted job invalid on transition: dispatcher timestamps
+  are monotonic relative to the stored update timestamp.
+- All long-running API endpoints now construct `JobCommand(subject_id, input_text)`;
+  commands are stored both in the canonical job payload and a dedicated SQLite column.
+- `/readyz` checks explicit runtime configuration, persistence, worker boundary, and
+  the locked corpus file. An application with no configured runtime returns 503.
+- Existing direct AWS repositories remain available and use the generalized claimable
+  job repository port. No production path imports test fakes or uses in-memory state.
+
+## Concerns
+
+None. The only test warning is FastAPI/Starlette's existing `httpx` deprecation warning.
