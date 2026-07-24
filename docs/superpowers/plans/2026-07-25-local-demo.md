@@ -189,7 +189,10 @@ Expected: all focused tests and Ruff pass. Commit as
 ### Task 3: Compose the real learning lifecycle and sponsor chain
 
 **Files:**
-- Create: `packages/api/src/evox_api/adapters/evoagentx/pioneer_backend.py`
+- Create: `packages/api/src/evox_api/adapters/evoagentx/pioneer_llm.py`
+- Create: `packages/api/src/evox_api/adapters/evoagentx/graph_codec.py`
+- Create: `packages/api/src/evox_api/adapters/evoagentx/benchmark.py`
+- Create: `packages/api/src/evox_api/adapters/evoagentx/backend.py`
 - Modify: `packages/api/src/evox_api/adapters/evoagentx/__init__.py`
 - Modify: `packages/api/src/evox_api/adapters/pioneer/gateway.py`
 - Create: `packages/api/src/evox_api/adapters/guild/cli.py`
@@ -199,6 +202,8 @@ Expected: all focused tests and Ruff pass. Commit as
 - Create: `packages/api/src/evox_api/application/__init__.py`
 - Create: `packages/api/src/evox_api/application/lifecycle.py`
 - Create: `packages/api/src/evox_api/application/composition.py`
+- Modify: `packages/api/pyproject.toml`
+- Modify: `uv.lock`
 - Modify: `packages/api/src/evox_api/jobs/worker.py`
 - Modify: `packages/api/src/evox_api/main.py`
 - Create: `packages/api/tests/unit/test_pioneer_evoagentx_backend.py`
@@ -209,16 +214,19 @@ Expected: all focused tests and Ruff pass. Commit as
 **Interfaces:**
 - Consumes: Task 1 `CorpusBundle`; Task 2 repositories, queue, `JobCommand`; existing
   `EvoAgentXEngine`, sponsor ports, evaluation comparison, and release gate.
-- Produces: `PioneerEvoAgentXBackend`, `GuildCliPublicationClient`,
+- Produces: `PioneerEvoAgentXLLM`, `SdkEvoAgentXBackend`,
+  `EvoxIssueBenchmark`, `GuildCliPublicationClient`,
   `LifecycleService.handlers() -> Mapping[JobType, JobHandler]`, and a complete
   `ApplicationRuntime` composition.
 
 - [ ] **Step 1: Write failing tests for a correlated lifecycle**
 
 The integration test uses only test-directory doubles for external networks but real
-`EvoAgentXEngine`, corpus conversion, SQLite persistence, dispatcher, evaluator, and
-release gate. It must execute forge -> baseline train/dev run -> SEW evolution -> dev and
-three-repeat held-out evaluation -> Band approval -> Guild publication -> rollback. Assert
+`WorkFlowGenerator`, `SequentialWorkFlowGraph`, `AgentManager`, `WorkFlow.async_execute`,
+`SEWOptimizer`, `EvoAgentXEngine`, corpus conversion, SQLite persistence, dispatcher,
+evaluator, and release gate. It must execute forge -> baseline train/dev run -> SEW
+evolution -> dev and three-repeat held-out evaluation -> Band approval -> Guild
+publication -> rollback. Assert
 15 unique issue IDs, immutable digest equality at every stage, Actian record calls for
 every outcome, Senso citations on every successful resolution, Pioneer correlation IDs,
 Band correlation ID, Guild release/rollback IDs, and terminal job result references.
@@ -238,13 +246,28 @@ registry.
 
 - [ ] **Step 3: Implement the pinned EvoAgentX/Pioneer/Senso execution backend**
 
-Use the pinned SDK's real sequential workflow/optimizer objects identified in the design
-spike. Adapt Pioneer at the model port; never configure an upstream OpenAI provider.
-Generation yields the fixed three-step resolver graph (`retrieve`, `resolve`, `verify`)
-with only mission-allowed capabilities. Execution retrieves cited Senso context first,
-recalls Actian memory, invokes Pioneer through EvoAgentX, validates structured output,
-scores it, persists the receipt, and records it in Actian. SEW may change prompts and
-sequential edges only and must pass `EvoAgentXEngine` invariant validation.
+Pin the SDK's declared production tool dependencies so `evoagentx.models` imports without
+stubs. `PioneerEvoAgentXLLM` subclasses EvoAgentX `BaseLLM`, preserves every system/user/
+assistant message and supports both the SDK's synchronous generation path and asynchronous
+execution path through the same Pioneer request parser, retry policy, and receipt ledger.
+Require an explicit `PIONEER_MODEL` and verify it appears in `/models`; selecting the first
+available model is forbidden.
+
+`SdkEvoAgentXBackend.generate` must call `WorkFlowGenerator.generate_workflow`, reject a
+cyclic/nonlinear result, convert it to a real `SequentialWorkFlowGraph`, and durably store
+the complete adapter-private `get_graph_info()` document needed after restart. Execution
+must reload that document, configure `AgentManager.add_agents_from_workflow`, and call
+`WorkFlow.async_execute(..., extract_output=False)`. Execution retrieves cited Senso
+context first, recalls Actian memory, validates the workflow's structured result, scores
+it, persists the receipt, and records it in Actian.
+
+Evolution must use real `EvoxIssueBenchmark`, `Evaluator`, and `SEWOptimizer` objects with
+train/dev cases only. Configure `repr_scheme="yaml"`, `optimize_mode="prompt"`, and
+`order="first-order"`; this pinned SDK path serializes trusted graph context but never
+calls the raw-`eval` structure parser. Do not permit the SDK to add/remove tasks,
+change models/capabilities/schemas, or evaluate a candidate before Evox invariant checks.
+Drive the public `evaluate`, snapshot, `step`, and restore operations explicitly so SDK
+exceptions propagate instead of being swallowed by `optimize()`.
 
 - [ ] **Step 4: Implement operational sponsor clients**
 
