@@ -30,6 +30,7 @@
 - Modify: `scripts/validate_corpus.py`
 - Create: `packages/api/src/evox_api/corpus/__init__.py`
 - Create: `packages/api/src/evox_api/corpus/loader.py`
+- Create: `packages/api/src/evox_api/release/corpus_loader.py`
 - Modify: `corpus/schema.json`
 - Modify: `corpus/train.json`
 - Modify: `corpus/dev.json`
@@ -40,10 +41,15 @@
 - Modify: `corpus/README.md`
 - Modify: `tests/corpus/test_validate_corpus.py`
 - Create: `packages/api/tests/unit/test_corpus_loader.py`
+- Create: `packages/api/tests/unit/test_release_corpus.py`
 
 **Interfaces:**
 - Consumes: `EvaluationCase`, `EvaluationSplit`, and `ResolutionDisposition` from `evox_api.domain.contracts`.
-- Produces: `CorpusCase`, `CorpusBundle`, `load_corpus(corpus_dir: Path, mission_id: str) -> CorpusBundle`, `load_release_cases(corpus_dir: Path, mission_id: str) -> tuple[EvaluationCase, ...]`, and a lock digest exposed as `CorpusBundle.lock_digest`.
+- Produces: public optimizer-safe `CorpusCase`, `CorpusBundle`, and
+  `load_corpus(corpus_dir: Path, mission_id: str) -> CorpusBundle`; evaluator-only
+  `evox_api.release.corpus_loader.load_release_cases(source: ReleaseCorpusSource,
+  mission_id: str) -> tuple[EvaluationCase, ...]`; and a lock digest exposed as
+  `CorpusBundle.lock_digest`.
 
 - [ ] **Step 1: Write failing provenance and conversion tests**
 
@@ -78,9 +84,12 @@ resolution evidence URLs.
 
 - [ ] **Step 4: Implement the corpus loader and content lock**
 
-Validate the complete held-out file in the release-only loader, calculate canonical
-SHA-256 hashes from sorted compact JSON, and make `LOCK.json` pin source records, curated
-cases, split membership, documentation anchors, and the aggregate digest. Map fields as:
+The public corpus loader reads and deserializes train/dev only. It validates held-out
+provenance through the public manifest and a raw whole-file digest, without parsing or
+returning held-out case bodies. Validate and deserialize the complete held-out file only
+inside the evaluator-only `evox_api.release.corpus_loader` module. Calculate canonical SHA-256
+hashes from sorted compact JSON, and make `LOCK.json` pin source records, curated cases,
+split membership, documentation anchors, and the aggregate digest. Map fields as:
 
 ```python
 EvaluationCase(
@@ -95,8 +104,11 @@ EvaluationCase(
 )
 ```
 
-Public optimizer loading returns train or dev only. The release loader is a separate
-function and never exports held-out contents through `CorpusBundle.optimizer_cases`.
+Public optimizer loading returns train or dev only and the `evox_api.corpus` package does
+not import or export the release loader. The lifecycle injects the resulting train/dev
+bundle into the optimizer without giving it a corpus directory. The release loader is a
+separate evaluator-only module and never exports held-out contents through
+`CorpusBundle.optimizer_cases`.
 
 - [ ] **Step 5: Verify, refresh documentation, and commit**
 
@@ -395,6 +407,8 @@ Expected: all commands pass and Next reports `/` as dynamic. Commit as
 - Modify: `packages/api/pyproject.toml`
 - Modify: `Makefile`
 - Modify: `packages/web/playwright.config.ts`
+- Modify: `packages/web/package.json`
+- Modify: `pnpm-lock.yaml`
 - Modify: `docs/operations/replay-browser-qa.md`
 - Create: `docs/operations/local-demo.md`
 - Create: `packages/api/tests/integration/test_demo_preflight.py`
@@ -432,7 +446,9 @@ Track no values in `.env.example`. `demo-env` merges only missing key names into
 the official Actian VectorAI image only, bound to loopback with a project-scoped named
 volume. App scripts load `.env.local` without tracing, start uvicorn and Next through
 `uv run`/pnpm, write PIDs under ignored `.evox/run`, wait on readiness, and clean only
-those PIDs/compose resources. Add uvicorn as a locked API dependency.
+those PIDs/compose resources. Add uvicorn as a locked API dependency and pin
+`replayio@1.8.2` as a web development dependency so `pnpm exec replayio install` is
+reproducible without npm, npx, or an unpinned `pnpm dlx` download.
 
 - [ ] **Step 4: Implement preflight and correlated proof validation**
 
@@ -489,7 +505,10 @@ prerequisite by name and exits nonzero until configured. Commit as
 Run `make demo-env`, retain the existing real Pioneer/Senso/Band/Replay secret values
 without printing them, derive non-secret Band and Guild identities through authenticated
 read commands, and configure the official loopback Actian service. Do not invent values.
-If Guild authentication or a Band human identity requires a provider-side human action,
+When authenticated Guild state has no agent, use the reviewed `guild agent init` command
+to create exactly `evox-issue-resolver-release-inspector` in an ignored setup directory,
+then record its returned real agent ID; do not let Guild initialize a nested repository
+inside the tracked source tree. If Guild or Band still requires provider-side human action,
 record that exact blocker and continue all deterministic work.
 
 - [ ] **Step 2: Run preflight until every sponsor is operationally ready**
