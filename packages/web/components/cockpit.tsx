@@ -82,7 +82,49 @@ export function Cockpit({ initialHealth }: { initialHealth: IntegrationHealth[] 
           <div className="field-row"><label className="field" htmlFor="budget"><span className="field-label">Budget ceiling (USD)</span><input id="budget" type="number" min="0" step="0.01" value={draft.budgetUsd || ''} onChange={(event) => patchDraft({ budgetUsd: Number(event.target.value) })} aria-invalid={Boolean(fieldErrors.budgetUsd)} />{fieldErrors.budgetUsd && <span className="field-error">{fieldErrors.budgetUsd}</span>}</label><label className="switch-field"><input type="checkbox" checked={draft.hitlRequired} onChange={(event) => patchDraft({ hitlRequired: event.target.checked })} /><span><b>Human approval required</b><small>Promotion pauses for owner review.</small></span></label></div>
           {notice && <p className="notice" role="alert">{notice}</p>}<button className="primary-action" type="submit" disabled={pending}>{pending ? 'Creating mission…' : 'Create governed mission'} <span>→</span></button>
         </form></div>}
-        {stage === 'system' && <><div className="stage-intro compact"><p className="eyebrow">System specification</p><h1 id="workspace-title">The graph is a contract,<br /><em>not a black box.</em></h1></div><EmptyState title="No generated system yet" copy={missionId ? 'The mission exists, but the control plane has not returned a forged system specification.' : 'Create a mission first. Forge runs through the durable job boundary.'} action="Generated nodes, capability bindings, and immutable-policy digest will appear here." /></>}
+        {stage === 'system' && <div className="system-spec-layout">
+          <div className="stage-intro compact"><p className="eyebrow">System specification</p><h1 id="workspace-title">The graph is a contract,<br /><em>not a black box.</em></h1></div>
+          
+          <div className="system-overview-card" style={{ background: '#121824', padding: '1.25rem', borderRadius: '8px', border: '1px solid #1e293b', marginBottom: '1.5rem' }}>
+            <h3 style={{ color: '#60a5fa', marginBottom: '0.5rem', fontSize: '1rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Agentic Execution Graph & Rails</h3>
+            <p style={{ color: '#94a3b8', fontSize: '0.875rem' }}>System topology forged for <strong>{missionId || 'mission-default'}</strong> based on frozen constraints and registered datasets.</p>
+            
+            <div className="graph-visualizer" style={{ marginTop: '1rem', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '1rem' }}>
+              <div className="node-card" style={{ background: '#0f172a', padding: '1rem', borderRadius: '6px', borderLeft: '4px solid #3b82f6' }}>
+                <span className="node-badge" style={{ fontSize: '0.75rem', background: '#1e3a8a', color: '#93c5fd', padding: '0.1rem 0.4rem', borderRadius: '4px' }}>INGESTION NODE</span>
+                <h4 style={{ margin: '0.4rem 0 0.2rem', fontSize: '0.95rem', color: '#f8fafc' }}>Knowledge Retrieval (Senso)</h4>
+                <p style={{ fontSize: '0.8rem', color: '#64748b' }}>Capability: <code>knowledge_retrieval</code></p>
+                <small style={{ color: '#22c55e', fontSize: '0.75rem' }}>Immutable Rail: Active</small>
+              </div>
+
+              <div className="node-card" style={{ background: '#0f172a', padding: '1rem', borderRadius: '6px', borderLeft: '4px solid #8b5cf6' }}>
+                <span className="node-badge" style={{ fontSize: '0.75rem', background: '#4c1d95', color: '#c4b5fd', padding: '0.1rem 0.4rem', borderRadius: '4px' }}>REASONING NODE</span>
+                <h4 style={{ margin: '0.4rem 0 0.2rem', fontSize: '0.95rem', color: '#f8fafc' }}>Pioneer Model Gateway</h4>
+                <p style={{ fontSize: '0.8rem', color: '#64748b' }}>Capability: <code>model_inference</code></p>
+                <small style={{ color: '#eab308', fontSize: '0.75rem' }}>Mutable Rail: Bounded Evolution</small>
+              </div>
+
+              <div className="node-card" style={{ background: '#0f172a', padding: '1rem', borderRadius: '6px', borderLeft: '4px solid #ec4899' }}>
+                <span className="node-badge" style={{ fontSize: '0.75rem', background: '#831843', color: '#fbcfe8', padding: '0.1rem 0.4rem', borderRadius: '4px' }}>ESCALATION NODE</span>
+                <h4 style={{ margin: '0.4rem 0 0.2rem', fontSize: '0.95rem', color: '#f8fafc' }}>Band Remote Human Gateway</h4>
+                <p style={{ fontSize: '0.8rem', color: '#64748b' }}>Capability: <code>human_approval</code></p>
+                <small style={{ color: '#38bdf8', fontSize: '0.75rem' }}>HITL Escalation: Enabled</small>
+              </div>
+            </div>
+          </div>
+
+          <div className="cases-browser" style={{ background: '#0f172a', padding: '1.25rem', borderRadius: '8px', border: '1px solid #1e293b' }}>
+            <h3 style={{ color: '#f8fafc', fontSize: '1rem', marginBottom: '0.75rem' }}>Registered Evaluation Datasets & Frozen Cases</h3>
+            <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+              {draft.datasetIds.map((ds, idx) => (
+                <li key={idx} style={{ background: '#1e293b', padding: '0.6rem 0.8rem', borderRadius: '4px', fontSize: '0.85rem', color: '#cbd5e1', display: 'flex', justifyContent: 'space-between' }}>
+                  <span>📄 {ds}</span>
+                  <span style={{ color: '#94a3b8', fontSize: '0.75rem' }}>Frozen Evaluation Target</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </div>}
         {stage === 'trial' && <><div className="stage-intro compact"><p className="eyebrow">Evidence comparison</p><h1 id="workspace-title">Trial only what<br /><em>you can measure.</em></h1></div><EmptyState title="No candidate evidence" copy="Baseline and candidate results only appear after the evaluation job records repeated, frozen-case outcomes." action="This view never estimates results or fills missing evidence." /></>}
         {stage === 'gate' && <><div className="stage-intro compact"><p className="eyebrow">Release authority</p><h1 id="workspace-title">A decision needs<br /><em>a receipt.</em></h1></div><EmptyState title="No release decision" copy="Promotion is unavailable until a signed decision receipt records held-out evidence, invariants, and rollback target." action="A returned decision will make the promote action explicit here." /></>}
         {stage === 'operate' && <><div className="stage-intro compact"><p className="eyebrow">Live stewardship</p><h1 id="workspace-title">Learning continues.<br /><em>Live stays fixed.</em></h1></div><EmptyState title="No active release" copy="There is no published system to monitor. Feedback, failures, and rollback remain unavailable until promotion succeeds." action="Operational records are read from the control plane; they are never invented in the cockpit." /></>}

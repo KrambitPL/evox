@@ -1,0 +1,39 @@
+{
+  "session_id": "session-1784933338242510000",
+  "parent_session_id": null,
+  "state": "initialized",
+  "state_version": 1,
+  "started_at": "2026-07-24T22:48:58Z",
+  "updated_at": "2026-07-24T22:48:58Z",
+  "resume_token": "resume-1784933338242526000",
+  "event_seq": 0,
+  "last_event_id": "",
+  "fork_count": 0,
+  "orchestration": {
+    "max_state_retries": 3,
+    "retry_backoff_seconds": 10
+  },
+  "cwd": "/Users/piotrkram/programming/evox",
+  "project_name": "evox",
+  "prompt_seq": 4,
+  "git": {
+    "branch": "main",
+    "uncommitted_changes": 0,
+    "last_commit": "d645f51"
+  },
+  "plans": {
+    "exists": false,
+    "last_modified": 0,
+    "wip_tasks": 0,
+    "todo_tasks": 0,
+    "pending_tasks": 0,
+    "completed_tasks": 0
+  },
+  "harness_mem": {
+    "healthy": false,
+    "last_checked": "2026-07-24T22:48:58Z",
+    "last_error": "daemon-unreachable"
+  },
+  "changes_this_session": [],
+  "intent": "literal"
+}

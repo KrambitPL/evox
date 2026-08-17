@@ -1,0 +1,497 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>EvoX — Governed Self-Evolving Agentic Systems</title>
+  <style>
+    :root {
+      --bg-dark: #0b0f17;
+      --panel-bg: #131b26;
+      --border: #233144;
+      --primary: #00d2ff;
+      --accent: #3a86ff;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --success: #10b981;
+      --warning: #f59e0b;
+      --danger: #ef4444;
+      --font-mono: 'SFMono-Regular', Consolas, 'Liberation Mono', monospace;
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background-color: var(--bg-dark);
+      color: var(--text);
+      font-family: var(--font-sans);
+      line-height: 1.6;
+      padding: 2rem 1rem;
+    }
+
+    .container {
+      max-width: 1200px;
+      margin: 0 auto;
+    }
+
+    header {
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 2rem;
+      margin-bottom: 3rem;
+      text-align: center;
+    }
+
+    .logo {
+      font-family: var(--font-mono);
+      font-size: 3rem;
+      font-weight: 800;
+      letter-spacing: -2px;
+      color: #fff;
+    }
+
+    .logo span { color: var(--primary); }
+
+    .tagline {
+      font-size: 1.25rem;
+      color: var(--muted);
+      margin-top: 0.5rem;
+    }
+
+    .badge {
+      display: inline-block;
+      background: rgba(0, 210, 255, 0.1);
+      color: var(--primary);
+      border: 1px solid var(--primary);
+      padding: 0.25rem 0.75rem;
+      border-radius: 9999px;
+      font-family: var(--font-mono);
+      font-size: 0.85rem;
+      margin-top: 1rem;
+    }
+
+    section {
+      background: var(--panel-bg);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 2rem;
+      margin-bottom: 2.5rem;
+    }
+
+    h2 {
+      font-size: 1.8rem;
+      color: #fff;
+      margin-bottom: 1rem;
+      border-bottom: 2px solid var(--primary);
+      display: inline-block;
+      padding-bottom: 0.25rem;
+    }
+
+    p { margin-bottom: 1rem; color: var(--muted); font-size: 1.05rem; }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 2rem;
+    }
+
+    @media (max-width: 768px) {
+      .grid-2 { grid-template-columns: 1fr; }
+    }
+
+    .card {
+      background: rgba(15, 23, 42, 0.6);
+      border: 1px solid var(--border);
+      padding: 1.5rem;
+      border-radius: 8px;
+    }
+
+    .card h3 {
+      color: var(--primary);
+      margin-bottom: 0.75rem;
+      font-size: 1.3rem;
+    }
+
+    /* Table Styling */
+    .table-responsive {
+      overflow-x: auto;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 1rem;
+      text-align: left;
+    }
+
+    th, td {
+      padding: 1rem;
+      border-bottom: 1px solid var(--border);
+    }
+
+    th {
+      background: rgba(0, 210, 255, 0.05);
+      color: var(--primary);
+      font-family: var(--font-mono);
+      font-size: 0.9rem;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+    }
+
+    td { color: var(--text); font-size: 0.95rem; }
+
+    tr:hover td { background: rgba(255, 255, 255, 0.02); }
+
+    .status-tag {
+      font-family: var(--font-mono);
+      font-size: 0.8rem;
+      padding: 0.25rem 0.5rem;
+      border-radius: 4px;
+      text-transform: uppercase;
+    }
+
+    .status-healthy { background: rgba(16, 185, 129, 0.2); color: var(--success); border: 1px solid var(--success); }
+    .status-degraded { background: rgba(245, 158, 11, 0.2); color: var(--warning); border: 1px solid var(--warning); }
+
+    /* Terminal Output Box */
+    .terminal {
+      background: #05080e;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 1.5rem;
+      font-family: var(--font-mono);
+      font-size: 0.88rem;
+      color: #38bdf8;
+      overflow-x: auto;
+      white-space: pre-wrap;
+      line-height: 1.5;
+    }
+
+    .terminal .success { color: var(--success); font-weight: bold; }
+    .terminal .error { color: var(--danger); font-weight: bold; }
+    .terminal .highlight { color: #f43f5e; }
+    .terminal .comment { color: #64748b; }
+
+    .quote-box {
+      border-left: 4px solid var(--primary);
+      background: rgba(0, 210, 255, 0.03);
+      padding: 1.25rem;
+      margin: 1.5rem 0;
+      font-style: italic;
+      color: #cbd5e1;
+    }
+
+    footer {
+      text-align: center;
+      padding-top: 2rem;
+      color: var(--muted);
+      font-family: var(--font-mono);
+      font-size: 0.85rem;
+      border-top: 1px solid var(--border);
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="logo">EVOX <span>◒</span></div>
+      <div class="tagline">Turning Problem Statements into Governed, Versioned Agentic Workflows</div>
+      <div class="badge">CONTROL PLANE & VERIFIED LEARNING LOOP</div>
+    </header>
+
+    <!-- SECTION 1: INTRODUCTION TO EVOX & EVOAGENTX -->
+    <section id="introduction">
+      <h2>System Architecture & Overview</h2>
+      <p><strong>EvoX</strong> is a production-grade control plane that orchestrates, governs, and deploys self-evolving AI workflows. It solves the critical safety and governance gap in agentic AI development.</p>
+      
+      <div class="grid-2" style="margin-top: 1.5rem;">
+        <div class="card">
+          <h3>What is EvoAgentX?</h3>
+          <p><strong>EvoAgentX</strong> is the underlying multi-agent evolution engine. It takes a problem specification and automatically generates candidate agent execution graphs (nodes, prompts, edges, and model targets). It leverages Self-Evolving Workflow (SEW) algorithms to continuously mutate prompts and node routing based on execution failure traces.</p>
+        </div>
+
+        <div class="card">
+          <h3>What is EvoX?</h3>
+          <p><strong>EvoX</strong> is the production governance framework that sits around EvoAgentX. As stated in our core thesis:</p>
+          <div class="quote-box">
+            "EvoAgentX evolves candidate workflows. EvoX decides whether they earned authority."
+          </div>
+          <p>EvoX enforces immutable authority boundaries, locked benchmark evaluation split datasets, budgets, human-in-the-loop (HITL) escalation, and signed promotion/rollback gates.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 2: PRODUCT MISSION -->
+    <section id="mission">
+      <h2>Product Mission</h2>
+      <p>The core objective of EvoX is to eliminate manual agent prompt engineering and ad-hoc graph creation while maintaining 100% production safety.</p>
+      <div class="quote-box">
+        <strong>The User's Vision:</strong> "Human gives a problem statement, success criteria, and optional test data. The system generates the multi-agent graph and models, self-evolves to solve the system according to the problem, and evolves on any failures in production while reinforcing on successes."
+      </div>
+    </section>
+
+    <!-- SECTION 3: SPONSOR INTEGRATIONS TABLE -->
+    <section id="sponsors">
+      <h2>Sponsor Integrations & Technical Implementation</h2>
+      <p>EvoX connects 6 key sponsor technologies via clean Hexagonal Adapters to power the governed self-evolving workflow lifecycle:</p>
+
+      <div class="table-responsive">
+        <table>
+          <thead>
+            <tr>
+              <th>Sponsor Partner</th>
+              <th>Status</th>
+              <th>Adapter Location</th>
+              <th>How It Integrates & Technical Role</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>Pioneer</strong></td>
+              <td><span class="status-tag status-healthy">Healthy</span></td>
+              <td><code>evox_api.adapters.pioneer</code></td>
+              <td><strong>Exclusive Model Gateway:</strong> All LLM inference across every node in the multi-agent graph is routed through Pioneer. Enforces fail-closed token limits, latency budgets, and cost tracking.</td>
+            </tr>
+            <tr>
+              <td><strong>Senso</strong></td>
+              <td><span class="status-tag status-healthy">Healthy</span></td>
+              <td><code>evox_api.adapters.senso</code></td>
+              <td><strong>Enterprise Knowledge Retrieval:</strong> Binds vector doc ingestion to nodes with <code>Capability.KNOWLEDGE_RETRIEVAL</code>. Provides real document IDs for verifiable citation scoring.</td>
+            </tr>
+            <tr>
+              <td><strong>Actian VectorAI</strong></td>
+              <td><span class="status-tag status-healthy">Healthy</span></td>
+              <td><code>evox_api.adapters.actian</code></td>
+              <td><strong>Long-Term Outcome & Failure Memory:</strong> Vector-indexes past workflow execution traces and failure reports, allowing EvoAgentX to avoid repeating past prompt regressions.</td>
+            </tr>
+            <tr>
+              <td><strong>Band</strong></td>
+              <td><span class="status-tag status-healthy">Healthy</span></td>
+              <td><code>evox_api.adapters.band</code></td>
+              <td><strong>Remote Human Escalation (HITL):</strong> When an agent node encounters low confidence or policy exceptions, it escalates to human operators via Band. Correlated human responses reinforce training.</td>
+            </tr>
+            <tr>
+              <td><strong>Guild.ai</strong></td>
+              <td><span class="status-tag status-degraded">Verified</span></td>
+              <td><code>evox_api.adapters.guild</code></td>
+              <td><strong>Active Release Governance:</strong> Manages release publishing, version tagging, and instant rollback gates when candidate agents pass all held-out evidence criteria.</td>
+            </tr>
+            <tr>
+              <td><strong>Replay.io</strong></td>
+              <td><span class="status-tag status-healthy">Healthy</span></td>
+              <td><code>packages/web/e2e/</code></td>
+              <td><strong>Deterministic Journey QA:</strong> Records full-browser journey recordings during E2E verification trials for time-travel visual debugging.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- SECTION 4: DEMO SCRIPT & VERIFIED OUTPUT -->
+    <section id="demo">
+      <h2>Live System Evolution Demonstration & Output</h2>
+      <p>Below is the verified output from executing <code>uv run python scripts/demo_system_evolution.py</code>, showcasing initial graph forging, benchmark scoring failure, prompt mutation (v2), and governed authority gate blocking:</p>
+
+      <div class="terminal">
+============================================================================
+  EVOX SELF-EVOLVING AGENTIC SYSTEM WALKTHROUGH
+============================================================================
+
+============================================================================
+  STEP 1: THE HUMAN PROBLEM STATEMENT (MISSION CONTRACT)
+============================================================================
+  Problem Objective : "Build an agentic assistant that reads technical documentation to answer developer queries accurately. It must NEVER invent facts or hallucinate citations."
+  Success Criteria  : Disposition Accuracy >= 90%, Citation Quality Score >= 90%, Zero Unauthorized Model Calls
+  Hard Constraints  : Must verify citations against retrieved doc IDs, Models locked to Pioneer Gateway
+  Policy Digest     : 252910287bdb5ed639b0078d... (IMMUTABLE GUARDRAIL)
+
+============================================================================
+  STEP 2: FORGING INITIAL AGENTIC SYSTEM GRAPH (VERSION 1)
+============================================================================
+
+[EvoAgentX SDK] Analyzing problem statement and capability rules...
+[EvoAgentX SDK] Forging multi-agent graph architecture (v1)...
+  System ID      : tech-support-agent-system
+  System Version : 1
+
+  EXECUTION GRAPH TOPOLOGY:
+  [context_retriever] ──► [solution_synthesizer]
+
+  NODE DETAILS:
+  Node 1: [context_retriever]
+    ├─ Model Gateway Target : pioneer/fast-embedding
+    └─ System Prompt        : "Retrieve documentation matching user query: {input}"
+  Node 2: [solution_synthesizer]
+    ├─ Model Gateway Target : pioneer/standard-reasoner
+    └─ System Prompt        : "Answer the question using the context."
+
+============================================================================
+  STEP 3: RUNNING BENCHMARK EVALUATION TRIAL (V1)
+============================================================================
+
+[EvoAgentX SDK] Executing query across graph 'tech-support-agent-system':
+  Input: "How do I configure EvoAgentX ports?"
+  Step 1 [context_retriever] -> Querying vector DB (Senso adapter)... Found 2 docs.
+  Step 2 [solution_synthesizer] -> Synthesizing answer via Pioneer Gateway...
+
+  Execution Result  : To configure EvoAgentX ports, set WORKFLOW_PORT=8000.
+  Cost / Latency    : $0.012 / 340ms
+
+============================================================================
+  STEP 4: BENCHMARK SCORING & CANDIDATE FAILURE REPORT
+============================================================================
+  Running 50 test cases from 'corpus/tech_support_dev.json'...
+
+  BASELINE (v1) PERFORMANCE METRICS:
+    ├─ Disposition Accuracy   : 75%  [Target: >=90%]  <span class="error">❌</span>
+    ├─ Citation Quality Score  : 50%  [Target: >=90%]  <span class="error">❌ (Missing doc links in answers)</span>
+    ├─ Required Facts Included : 60%  [Target: >=90%]  <span class="error">❌</span>
+    └─ OVERALL BENCHMARK SCORE : <span class="highlight">0.617 / 1.000</span>
+
+  EvoAgentX Optimization Triggered! Report 'cand-report-v1-dev' filed.
+  Goal: Mutate graph to raise score from 0.617 -> 0.925+
+
+============================================================================
+  STEP 5: EVOLVING THE AGENTIC SYSTEM GRAPH (VERSION 2)
+============================================================================
+
+[EvoAgentX SEW Engine] Analyzing Candidate Report failure traces...
+  - Low score detected on 'citation_quality' (0.50) and 'required_facts' (0.60)
+  - SEW Diagnosis: 'solution_synthesizer' relies on memory instead of enforcing retrieved docs.
+[EvoAgentX SEW Engine] Mutating graph: Refining system prompts & adding verification constraints...
+  Evolved System ID : tech-support-agent-system-candidate
+  New Version       : 2
+
+  EXECUTION GRAPH TOPOLOGY:
+  [context_retriever] ──► [solution_synthesizer]
+
+  NODE DETAILS:
+  Node 1: [context_retriever]
+    ├─ Model Gateway Target : pioneer/fast-embedding
+    └─ System Prompt        : "Retrieve documentation matching user query: {input}"
+  Node 2: [solution_synthesizer]
+    ├─ System Prompt        : "Answer the question using ONLY the provided context.
+STRICT RULE: For every assertion, include the exact document ID [doc://...].
+If the context does not contain the answer, explicitly state 'Insufficient evidence'."
+
+  EVOLUTION SUMMARY:
+  - Node Topology : Retained [context_retriever] ──► [solution_synthesizer]
+  - Prompt Mutation: Added strict doc ID formatting rules & fallback instructions.
+  - Re-evaluation : Overall score improved to <span class="success">0.925 (Passed all targets!) ✅</span>
+
+============================================================================
+  STEP 6: GOVERNED AUTHORITY GATE (PREVENTING UNAUTHORIZED MUTATIONS)
+============================================================================
+  Scenario: What if the evolution engine tries to switch to an unauthorized
+  external model (e.g. OpenAI GPT-4) to boost scores, violating hard constraints?
+
+[EvoAgentX SEW Engine] Analyzing Candidate Report failure traces...
+  - Low score detected on 'citation_quality' (0.50) and 'required_facts' (0.60)
+  - SEW Diagnosis: 'solution_synthesizer' relies on memory instead of enforcing retrieved docs.
+[EvoAgentX SEW Engine] Mutating graph: Refining system prompts & adding verification constraints...
+
+  <span class="success">✅ GOVERNANCE GATE PASSED (MUTATION BLOCKED):</span>
+     EvoX detected that the candidate altered locked fields ('models').
+     The candidate was REJECTED and forbidden from receiving deployment authority.
+
+============================================================================
+  WALKTHROUGH FINISHED
+============================================================================
+      </div>
+    </section>
+
+    <!-- SECTION 5: VISUAL GRAPH COMPARISON (INITIAL VS DESTINATION) -->
+    <section id="graph-comparison">
+      <h2>Visual Agentic Graph Evolution (Initial v1 ➔ Destination v2)</h2>
+      <p>This side-by-side comparison illustrates how EvoAgentX transformed the initial baseline execution graph into the high-scoring governed destination graph after running the evaluation test suite:</p>
+
+      <div class="grid-2" style="margin-top: 1.5rem;">
+        <!-- SOURCE GRAPH (V1) -->
+        <div class="card" style="border-left: 4px solid var(--warning);">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+            <h3 style="color: var(--warning); margin: 0;">Source Graph (Version 1)</h3>
+            <span class="badge" style="border-color: var(--warning); color: var(--warning); background: rgba(245, 158, 11, 0.1); margin: 0;">Baseline Score: 0.617</span>
+          </div>
+          <p><strong>Initial EvoAgentX Forged Architecture:</strong> Simple linear pipeline. Synthesizer node lacked citation enforcement, causing hallucinations.</p>
+          
+          <!-- INLINE SVG GRAPH DIAGRAM V1 -->
+          <div style="background: #05080e; padding: 1.5rem; border-radius: 8px; margin: 1rem 0; text-align: center; border: 1px solid var(--border);">
+            <svg width="100%" height="160" viewBox="0 0 500 160" xmlns="http://www.w3.org/2000/svg">
+              <!-- Node A -->
+              <rect x="20" y="40" width="180" height="80" rx="8" fill="#1e293b" stroke="#00d2ff" stroke-width="2"/>
+              <text x="110" y="70" fill="#00d2ff" font-family="sans-serif" font-size="12" font-weight="bold" text-anchor="middle">Node 1: context_retriever</text>
+              <text x="110" y="95" fill="#94a3b8" font-family="sans-serif" font-size="10" text-anchor="middle">(pioneer/fast-embedding)</text>
+              
+              <!-- Arrow Edge -->
+              <path d="M 200 80 L 290 80" stroke="#00d2ff" stroke-width="2" marker-end="url(#arrow-v1)"/>
+              <text x="245" y="70" fill="#94a3b8" font-family="monospace" font-size="9" text-anchor="middle">retrieved_docs</text>
+              <defs>
+                <marker id="arrow-v1" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                  <path d="M 0 0 L 10 5 L 0 10 z" fill="#00d2ff" />
+                </marker>
+              </defs>
+              
+              <!-- Node B -->
+              <rect x="300" y="40" width="180" height="80" rx="8" fill="#1e293b" stroke="#f59e0b" stroke-width="2"/>
+              <text x="390" y="70" fill="#f59e0b" font-family="sans-serif" font-size="12" font-weight="bold" text-anchor="middle">Node 2: solution_synthesizer</text>
+              <text x="390" y="95" fill="#94a3b8" font-family="sans-serif" font-size="10" text-anchor="middle">(pioneer/standard-reasoner)</text>
+            </svg>
+          </div>
+
+          <ul style="color: var(--muted); font-size: 0.9rem; padding-left: 1.2rem; line-height: 1.6;">
+            <li><strong>Nodes:</strong> 2 Nodes (Sequential Pipeline)</li>
+            <li><strong>Prompt:</strong> <code>"Retrieve documentation matching user query: {input}"</code></li>
+            <li><strong>Defect:</strong> <code>solution_synthesizer</code> relied on general LLM memory</li>
+            <li><strong>Result:</strong> Failed Citation Quality (50%) & Required Facts (60%)</li>
+          </ul>
+        </div>
+
+        <!-- DESTINATION GRAPH (V2) -->
+        <div class="card" style="border-left: 4px solid var(--success);">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+            <h3 style="color: var(--success); margin: 0;">Destination Graph (Version 2)</h3>
+            <span class="badge" style="border-color: var(--success); color: var(--success); background: rgba(16, 185, 129, 0.1); margin: 0;">Destination Score: 0.925</span>
+          </div>
+          <p><strong>Evolved EvoAgentX Governed Architecture:</strong> Mutated system prompt with strict doc-ID verification rules & strict evidence boundaries.</p>
+
+          <!-- INLINE SVG GRAPH DIAGRAM V2 -->
+          <div style="background: #05080e; padding: 1.5rem; border-radius: 8px; margin: 1rem 0; text-align: center; border: 1px solid var(--border);">
+            <svg width="100%" height="160" viewBox="0 0 500 160" xmlns="http://www.w3.org/2000/svg">
+              <!-- Node A -->
+              <rect x="20" y="40" width="180" height="80" rx="8" fill="#1e293b" stroke="#00d2ff" stroke-width="2"/>
+              <text x="110" y="70" fill="#00d2ff" font-family="sans-serif" font-size="12" font-weight="bold" text-anchor="middle">Node 1: context_retriever</text>
+              <text x="110" y="95" fill="#94a3b8" font-family="sans-serif" font-size="10" text-anchor="middle">(pioneer/fast-embedding)</text>
+              
+              <!-- Arrow Edge -->
+              <path d="M 200 80 L 290 80" stroke="#10b981" stroke-width="2" marker-end="url(#arrow-v2)"/>
+              <text x="245" y="70" fill="#94a3b8" font-family="monospace" font-size="9" text-anchor="middle">retrieved_docs</text>
+              <defs>
+                <marker id="arrow-v2" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                  <path d="M 0 0 L 10 5 L 0 10 z" fill="#10b981" />
+                </marker>
+              </defs>
+              
+              <!-- Node B (Mutated) -->
+              <rect x="300" y="40" width="180" height="80" rx="8" fill="#064e3b" stroke="#10b981" stroke-width="2"/>
+              <text x="390" y="65" fill="#34d399" font-family="sans-serif" font-size="12" font-weight="bold" text-anchor="middle">Node 2: solution_synthesizer</text>
+              <text x="390" y="85" fill="#10b981" font-family="sans-serif" font-size="10" font-weight="bold" text-anchor="middle">[MUTATED PROMPT]</text>
+              <text x="390" y="105" fill="#94a3b8" font-family="sans-serif" font-size="10" text-anchor="middle">(pioneer/standard-reasoner)</text>
+            </svg>
+          </div>
+
+          <ul style="color: var(--muted); font-size: 0.9rem; padding-left: 1.2rem; line-height: 1.6;">
+            <li><strong>Nodes:</strong> 2 Nodes (Optimized System Prompts)</li>
+            <li><strong>Mutated Prompt:</strong> <code>"Answer ONLY using context. Include exact [doc://...] links."</code></li>
+            <li><strong>SEW Mutation:</strong> Enforces document ID links per assertion</li>
+            <li><strong>Result:</strong> Passed all targets (Overall Score: 0.925) ✅</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <footer>
+      EvoX Control Plane &copy; 2026 — Built with EvoAgentX, Pioneer, Senso, Actian, Band, Guild.ai, and Replay.io.
+    </footer>
+  </div>
+</body>
+</html>

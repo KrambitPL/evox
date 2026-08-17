@@ -1,0 +1,19 @@
+[2026-07-24 21:19:31.278] [vde] [info] Data store configure CACHE_SIZE_MB succeeded
+[2026-07-24 21:19:31.278] [vde] [info] Data store configure DATADIR succeeded (/var/lib/actian-vectorai)
+[2026-07-24 21:19:31.279] [vde] [info] Data store configure INI succeeded (/var/lib/actian-vectorai/datastore.ini)
+[2026-07-24 21:19:31.324] [vde] [info] Data store initialization succeeded
+[2026-07-24 21:19:31.324] [vde] [info] VDE Engine initializing with engine_path: /var/lib/actian-vectorai
+[2026-07-24 21:19:31.325] [vde] [info] [GlobalVectorsCounter::Open] counter.btr open miss/fail (status=12), creating /var/lib/actian-vectorai/collections/counter.btr
+[2026-07-24 21:19:31.340] [vde] [info] [GlobalVectorsCounter::CreateFileStore] Created counter.btr with key index: /var/lib/actian-vectorai/collections/counter.btr
+[2026-07-24 21:19:31.340] [vde] [info] [FlushManager] Started (check_interval=30s, min_threshold=100, max_interval=3600s)
+[2026-07-24 21:19:31.340] [vde] [info] VectorIndexRegistry and VectorRepositoryRegistry created
+[2026-07-24 21:19:31.340] [vde] [info] [LicenseEnforcement] Started.  allowed=5000, current=0, blocked=no
+[2026-07-24 21:19:31.340] [vde] [info] [VDEEngine::ListCollections] Listing all collections
+[2026-07-24 21:19:31.340] [vde] [info] [VDEEngine::ListCollections] Found 0 collections
+[2026-07-24 21:19:31.369] [vde] [info] [LicenseEnforcement::refreshAllowedCount] prev_allowed=5000, new_allowed=5000, current=0, was_blocked=no, now_blocked=no
+[2026-07-24 22:26:35.565] [vde] [info] [VDEEngine::ListCollections] Listing all collections
+[2026-07-24 22:26:35.594] [vde] [error] [VDEEngine::ListCollections] Error scanning work directory: filesystem error: directory iterator cannot open directory: Operation not permitted [/var/lib/actian-vectorai/collections]
+[2026-07-24 22:26:35.596] [vde] [info] [VDEEngine::ListCollections] Found 0 collections
+[2026-07-24 22:26:46.860] [vde] [info] [VDEEngine::ListCollections] Listing all collections
+[2026-07-24 22:26:46.860] [vde] [error] [VDEEngine::ListCollections] Error scanning work directory: filesystem error: directory iterator cannot open directory: Operation not permitted [/var/lib/actian-vectorai/collections]
+[2026-07-24 22:26:46.860] [vde] [info] [VDEEngine::ListCollections] Found 0 collections
